@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Pipeline Status</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f7fa; --surface: #fff; --border: #dde3ea; --text: #1a2633;
+    --muted: #64748b; --brand: #1a4d7a;
+    --ok: #15803d; --ok-bg: #dcfce7;
+    --warn: #b45309; --warn-bg: #fef3c7;
+    --bad: #dc2626; --bad-bg: #fee2e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1720; --surface: #16202c; --border: #2a3847; --text: #e5edf5;
+      --muted: #93a3b5; --brand: #6fa8dc;
+      --ok: #4ade80; --ok-bg: #0f2e1c;
+      --warn: #fbbf24; --warn-bg: #3a2a0a;
+      --bad: #f87171; --bad-bg: #3a1414;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'DM Sans', system-ui, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  h1 {
+    font-family: 'DM Serif Display', Georgia, serif;
+    font-weight: 400; color: var(--brand); margin: 0 0 4px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 60px; }
+
+  /* ── Password gate ── */
+  #gate {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  #gate-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 32px 30px; max-width: 320px; width: 100%; text-align: center;
+  }
+  #gate-box h1 { font-size: 1.4rem; margin-bottom: 10px; }
+  #gate-box p { color: var(--muted); font-size: 13.5px; margin: 0 0 18px; }
+  #gate-pw {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--bg); color: var(--text); font-size: 14px; margin-bottom: 10px;
+  }
+  #gate-form button {
+    width: 100%; padding: 10px 12px; border: none; border-radius: 6px;
+    background: var(--brand); color: #fff; font-weight: 600; font-size: 14px; cursor: pointer;
+  }
+  #gate-error { color: var(--bad); font-size: 13px; margin-top: 10px; min-height: 16px; }
+
+  /* ── Dashboard ── */
+  #dashboard { display: none; }
+  .top-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .page-sub { color: var(--muted); font-size: 13.5px; margin: 0 0 20px; }
+  #refresh-btn {
+    padding: 7px 16px; border: 1px solid var(--border); border-radius: 999px;
+    background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  #refresh-btn:hover { border-color: var(--brand); color: var(--brand); }
+  #last-checked { color: var(--muted); font-size: 12px; margin: 6px 0 20px; }
+
+  .banner {
+    padding: 12px 16px; border-radius: 8px; font-weight: 600; font-size: 14px;
+    margin-bottom: 22px; background: var(--surface); border: 1px solid var(--border);
+  }
+  .banner.ok   { background: var(--ok-bg);   color: var(--ok); }
+  .banner.warn { background: var(--warn-bg); color: var(--warn); }
+  .banner.bad  { background: var(--bad-bg);  color: var(--bad); }
+
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 14px; font-size: 13.5px; border-bottom: 1px solid var(--border); }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+  tr:last-child td { border-bottom: none; }
+  .path { font-size: 11px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; margin-top: 2px; }
+
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: middle; }
+  .dot.ok   { background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.bad  { background: var(--bad); }
+
+  #deploy-card {
+    margin-top: 26px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 13.5px;
+  }
+  #deploy-card h2 {
+    font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; font-size: 1.1rem;
+    color: var(--brand); margin: 0 0 10px;
+  }
+  #deploy-card a { color: var(--brand); }
+
+  footer { margin-top: 36px; color: var(--muted); font-size: 11.5px; text-align: center; }
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div id="gate-box">
+    <h1>Restricted</h1>
+    <p>Enter the passphrase to view pipeline status.</p>
+    <form id="gate-form">
+      <input type="password" id="gate-pw" autocomplete="off" autofocus>
+      <button type="submit">Unlock</button>
+      <div id="gate-error"></div>
+    </form>
+  </div>
+</div>
+
+<div id="dashboard">
+  <div class="wrap">
+    <div class="top-row">
+      <h1>Pipeline Status</h1>
+      <button id="refresh-btn">↻ Refresh</button>
+    </div>
+    <p class="page-sub">MyGridGB data pipeline health — sourced from the public repo's commit history and deploy workflow.</p>
+    <div id="last-checked"></div>
+
+    <div id="summary-banner" class="banner">Checking…</div>
+
+    <table>
+      <thead>
+        <tr><th>Data file</th><th>Last updated</th><th>Age</th><th>Status</th></tr>
+      </thead>
+      <tbody id="files-body"></tbody>
+    </table>
+
+    <div id="deploy-card">
+      <h2>Site deploy</h2>
+      <div id="deploy-status">Checking…</div>
+    </div>
+
+    <footer>Not linked from the site. For internal use only.</footer>
+  </div>
+</div>
+
+<script>
+const PW_HASH = 'ec91ef5b87e3fa6f726a89dc1f6f2753fb8440c789d4ada43be10c540071ceb0';
+const REPO = 'afcrossland/mygridgb';
+
+const FILES = [
+  { path: 'data/live-mix.json',             label: 'Live generation mix' },
+  { path: 'data/annual-history.json',       label: 'Annual history' },
+  { path: 'data/stack-timeseries.json',     label: 'Stacked timeseries (recent)' },
+  { path: 'data/28day-treemap.json',        label: '28-day treemap' },
+  { path: 'data/28day-carbon.json',         label: '28-day carbon intensity' },
+  { path: 'data/12month-generation.json',   label: '12-month generation' },
+  { path: 'data/12month-carbon.json',       label: '12-month carbon' },
+  { path: 'data/historical-twh.json',       label: 'Historical generation (TWh)' },
+  { path: 'data/historical-mix-pct.json',   label: 'Historical mix (%)' },
+  { path: 'data/historical-co2.json',       label: 'Historical CO2' },
+  { path: 'data/2030-mix.json',             label: '2030 Blueprint mix' },
+  { path: 'data/2030-timeseries.json',      label: '2030 Blueprint timeseries' },
+  { path: 'data/2030-curtailment.json',     label: '2030 Blueprint curtailment' },
+  { path: 'data/carbon-tracker-bar.json',   label: 'Carbon tracker (bar)' },
+  { path: 'data/carbon-tracker-lines.json', label: 'Carbon tracker (lines)' },
+];
+
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function fmtAge(ms) {
+  const mins = Math.round(ms / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + ' min ago';
+  const hrs = Math.floor(mins / 60), rem = mins % 60;
+  if (hrs < 48) return hrs + 'h ' + rem + 'm ago';
+  return Math.floor(hrs / 24) + ' days ago';
+}
+
+function statusFor(ageMs) {
+  const mins = ageMs / 60000;
+  if (mins <= 60)  return { cls: 'ok',   label: 'Healthy' };
+  if (mins <= 180) return { cls: 'warn', label: 'Delayed' };
+  return { cls: 'bad', label: 'Stale' };
+}
+
+async function loadStatus() {
+  const tbody = document.getElementById('files-body');
+  const banner = document.getElementById('summary-banner');
+  tbody.innerHTML = '<tr><td colspan="4">Loading…</td></tr>';
+  banner.textContent = 'Checking…';
+  banner.className = 'banner';
+
+  const now = new Date();
+
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${REPO}/commits?path=data&per_page=100`);
+    if (!resp.ok) throw new Error('GitHub API ' + resp.status);
+    const commits = await resp.json();
+
+    const latestByFile = {};
+    commits.forEach(c => {
+      const m = /^data: auto-update (data\/[\w.-]+\.json)/.exec(c.commit.message);
+      if (m && !latestByFile[m[1]]) latestByFile[m[1]] = new Date(c.commit.author.date);
+    });
+
+    let worst = 'ok';
+    let rows = '';
+    FILES.forEach(f => {
+      const date = latestByFile[f.path];
+      const ageMs = date ? (now - date) : null;
+      const status = date ? statusFor(ageMs) : { cls: 'bad', label: 'Not found in recent history' };
+      if (status.cls === 'bad') worst = 'bad';
+      else if (status.cls === 'warn' && worst !== 'bad') worst = 'warn';
+      rows += `<tr>
+        <td>${f.label}<div class="path">${f.path}</div></td>
+        <td>${date ? date.toLocaleString('en-GB') : '—'}</td>
+        <td>${date ? fmtAge(ageMs) : '—'}</td>
+        <td><span class="dot ${status.cls}"></span>${status.label}</td>
+      </tr>`;
+    });
+    tbody.innerHTML = rows;
+
+    if (worst === 'ok')        { banner.textContent = '✓ All pipelines healthy'; banner.className = 'banner ok'; }
+    else if (worst === 'warn') { banner.textContent = '⚠ Some data is delayed';   banner.className = 'banner warn'; }
+    else                       { banner.textContent = '✕ One or more pipelines are stale or missing'; banner.className = 'banner bad'; }
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="4">Error loading status: ${e.message}</td></tr>`;
+    banner.textContent = 'Could not check status (GitHub API error or rate limit)';
+    banner.className = 'banner bad';
+  }
+
+  const deployEl = document.getElementById('deploy-status');
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/static.yml/runs?per_page=1`);
+    if (!resp.ok) throw new Error('GitHub API ' + resp.status);
+    const data = await resp.json();
+    const run = data.workflow_runs && data.workflow_runs[0];
+    if (run) {
+      const when = new Date(run.updated_at);
+      const ok = run.conclusion === 'success';
+      deployEl.innerHTML = `<span class="dot ${ok ? 'ok' : 'bad'}"></span>
+        Last deploy: <strong>${run.conclusion || run.status}</strong> — ${when.toLocaleString('en-GB')}
+        (<a href="${run.html_url}" target="_blank" rel="noopener">view run</a>)`;
+    } else {
+      deployEl.textContent = 'No deploy runs found.';
+    }
+  } catch (e) {
+    deployEl.textContent = 'Could not fetch deploy status: ' + e.message;
+  }
+
+  document.getElementById('last-checked').textContent = 'Checked at ' + now.toLocaleString('en-GB');
+}
+
+document.getElementById('gate-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('gate-pw');
+  const hash = await sha256Hex(input.value);
+  if (hash === PW_HASH) {
+    sessionStorage.setItem('notts_ok', '1');
+    showDashboard();
+  } else {
+    document.getElementById('gate-error').textContent = 'Incorrect passphrase.';
+    input.value = '';
+    input.focus();
+  }
+});
+
+function showDashboard() {
+  document.getElementById('gate').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  loadStatus();
+}
+
+document.getElementById('refresh-btn').addEventListener('click', loadStatus);
+
+if (sessionStorage.getItem('notts_ok') === '1') {
+  showDashboard();
+}
+</script>
+</body>
+</html>
