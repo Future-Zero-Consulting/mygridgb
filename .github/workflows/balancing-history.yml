@@ -1,0 +1,41 @@
+name: Update balancing costs history
+
+on:
+  schedule:
+    # 05:00 UTC daily — gives Elexon settlement data for "yesterday" time to finalise
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Specific date to backfill (YYYY-MM-DD), defaults to yesterday'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch and append balancing cost data
+        run: python3 scripts/update_balancing_history.py ${{ github.event.inputs.date }}
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet -- data/balancing-costs-history.json; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/balancing-costs-history.json
+          git commit -m "data: auto-update balancing-costs-history.json"
+          git push
