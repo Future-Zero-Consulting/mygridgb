@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Balancing Costs - MyGridGB</title>
+  <meta name="description" content="What it actually costs to keep the GB grid balanced minute to minute, broken down by fuel type from public Balancing Mechanism data - is it wind or gas driving the bill?">
+  <link rel="canonical" href="https://www.mygridgb.co.uk/balancing-costs/">
+  <meta property="og:type"        content="website">
+  <meta property="og:url"         content="https://www.mygridgb.co.uk/balancing-costs/">
+  <meta property="og:title"       content="Balancing Costs - MyGridGB">
+  <meta property="og:description" content="Is it wind or gas driving up balancing costs? A worked example from public Balancing Mechanism data.">
+  <meta property="og:image"       content="https://www.mygridgb.co.uk/images/mygridgb-logo.png">
+  <meta name="twitter:card"        content="summary">
+  <meta name="twitter:site"        content="@mygridgb">
+  <meta name="twitter:title"       content="Balancing Costs - MyGridGB">
+  <meta name="twitter:description" content="Is it wind or gas driving up balancing costs? A worked example from public BM data.">
+  <meta name="twitter:image"       content="https://www.mygridgb.co.uk/images/mygridgb-logo.png">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/nav.js" defer></script>
+  <script src="../assets/chartshare.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    .demo-banner {
+      background: var(--brand-bg);
+      border: 1px solid #a8cce4;
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 13.5px;
+      color: var(--text);
+      margin-bottom: 28px;
+    }
+    .demo-banner strong { color: var(--brand); }
+
+    .assump {
+      margin: 0 0 18px;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.7;
+    }
+    .assump li { margin-bottom: 4px; }
+    .assump strong { color: var(--brand); }
+
+    .chart-section { margin-bottom: 48px; }
+
+    .data-note {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 8px;
+      font-style: italic;
+    }
+
+    .headline {
+      font-family: 'DM Serif Display', Georgia, serif;
+      font-size: 1.5rem;
+      font-weight: 400;
+      color: var(--brand);
+      line-height: 1.4;
+      margin: 0 0 24px;
+    }
+    .headline strong { color: inherit; }
+  </style>
+</head>
+<body>
+<div class="page-wrap">
+  <main>
+    <h1 class="page-title">Balancing Costs</h1>
+    <p class="page-intro">Keeping the grid balanced second by second &mdash; paying generators to ramp up or down &mdash; costs money, and it shows up on every bill as part of Balancing Services Use of System (BSUoS) charges. Wind curtailment payments get most of the headlines. This page uses the same public Balancing Mechanism data NESO itself is settled against to show where the money actually goes.</p>
+
+    <div class="demo-banner">
+      <strong>Worked example, not yet a live tracker.</strong> The numbers below are a real, fully-sourced calculation for <strong id="demo-date-label">one day</strong>, computed directly from Elexon's public Balancing Mechanism data (see methodology below). If this is useful, the plan is to turn it into a rolling daily/monthly tracker like the other pages on this site.
+    </div>
+
+    <h2 class="headline" id="headline-text">Loading&hellip;</h2>
+
+    <div class="gas-stats" id="stats-row"></div>
+
+    <div class="chart-section">
+      <h2>Balancing cost through the day, by fuel type</h2>
+      <p>Every Balancing Mechanism bid and offer NESO accepted, settlement period by settlement period, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.</p>
+      <div style="position:relative; height:380px;">
+        <canvas id="period-chart" data-share
+          data-share-title="GB balancing cost through the day"
+          data-share-subtitle="Accepted BM bid/offer cashflow by fuel type"
+          data-share-source="Source: Elexon Insights BMRS API"
+          data-share-filename="mygridgb-balancing-costs-period"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <h2>Where the day's balancing cost went</h2>
+      <p>Share of the day's total balancing cost by fuel type of the generator being instructed.</p>
+      <div style="position:relative; height:320px; max-width:420px; margin:0 auto;">
+        <canvas id="share-chart" data-share
+          data-share-title="GB balancing cost by fuel type"
+          data-share-subtitle="Share of total balancing cost"
+          data-share-source="Source: Elexon Insights BMRS API"
+          data-share-filename="mygridgb-balancing-costs-share"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <h2>How this is calculated</h2>
+      <ul class="assump">
+        <li>Source: Elexon Insights' <strong>balancing/settlement/stack</strong> (ISPSTACK) dataset &mdash; every accepted bid and offer for all 48 settlement periods of the day.</li>
+        <li>Cost for each acceptance = <strong>accepted volume (MWh) &times; final accepted price (&pound;/MWh)</strong>. Offer volumes are positive (a generator turning <strong>up</strong>); bid volumes are negative (a generator turning <strong>down</strong>).</li>
+        <li>Each Balancing Mechanism Unit is matched to a fuel type using Elexon's own BMU reference list, then grouped into <strong>Wind</strong>, <strong>Gas</strong> (CCGT + OCGT), <strong>Interconnector</strong>, and <strong>Other</strong> (nuclear, coal, biomass, hydro, pumped storage and anything unmapped).</li>
+        <li>This covers Balancing Mechanism actions only &mdash; it excludes the smaller "non-BM" balancing services (e.g. STOR, reserve contracts), which NESO reports separately.</li>
+        <li>This is a single calendar day, chosen as a representative recent example &mdash; not an average, and not yet a rolling historical series.</li>
+      </ul>
+      <p class="data-note">All figures computed by MyGridGB directly from Elexon's public Insights API (data.elexon.co.uk). No proprietary or paid data sources are used.</p>
+    </div>
+
+  </main>
+  <div id="sidebar-placeholder"></div>
+</div>
+
+<script>
+const themeColor = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const DATA_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-demo.json';
+
+const COLORS = {
+  Wind: '#0d9e6e',
+  Gas: '#6b7280',
+  Interconnector: '#7100e2',
+  Other: '#f59e0b',
+};
+
+function fmtGBP(n, opts = {}) {
+  return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0, ...opts }).format(n);
+}
+
+function fmtDate(iso) {
+  const d = new Date(iso + 'T00:00:00Z');
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+const charts = {};
+
+(async () => {
+  let data;
+  try {
+    const resp = await fetch(DATA_URL);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    data = await resp.json();
+  } catch (e) {
+    document.getElementById('headline-text').textContent = 'Could not load balancing cost data right now.';
+    console.error('Balancing costs load error:', e);
+    return;
+  }
+
+  const buckets = ['Wind', 'Gas', 'Interconnector', 'Other'];
+  const { totals, grandTotal, byPeriod, volumes, date } = data;
+
+  document.getElementById('demo-date-label').textContent = fmtDate(date);
+
+  const gasPct = Math.round(totals.Gas / grandTotal * 100);
+  const windPct = Math.round(totals.Wind / grandTotal * 100);
+  const ratio = (totals.Gas / totals.Wind).toFixed(1);
+
+  document.getElementById('headline-text').innerHTML =
+    `On ${fmtDate(date)}, balancing the grid around gas plants cost <strong>${fmtGBP(totals.Gas)}</strong> &mdash; ` +
+    `${ratio}&times; more than the <strong>${fmtGBP(totals.Wind)}</strong> paid to curtail wind.`;
+
+  // ── Stat strip ──
+  const statsRow = document.getElementById('stats-row');
+  const stat = (label, value, sub) => `
+    <div class="stat-card highlight">
+      <div class="stat-label">${label}</div>
+      <div class="stat-val">${value}</div>
+      <div class="stat-sub">${sub}</div>
+    </div>`;
+  statsRow.innerHTML =
+    stat('Total balancing cost', fmtGBP(grandTotal), 'this day, all BM actions') +
+    stat('Gas balancing cost', fmtGBP(totals.Gas), `${gasPct}% of the total &middot; ${Math.round(volumes.Gas).toLocaleString()} MWh turned up`) +
+    stat('Wind curtailment cost', fmtGBP(totals.Wind), `${windPct}% of the total &middot; ${Math.abs(Math.round(volumes.Wind)).toLocaleString()} MWh curtailed`) +
+    stat('Gas : wind cost ratio', ratio + ' : 1', 'gas balancing cost per £1 of wind curtailment');
+
+  // ── Period chart (stacked bar) ──
+  const labels = byPeriod.map(p => {
+    const d = new Date(p.startTime);
+    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  });
+  charts.period = new Chart(document.getElementById('period-chart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: buckets.map(b => ({
+        label: b,
+        data: byPeriod.map(p => p[b] || 0),
+        backgroundColor: COLORS[b],
+        borderWidth: 0,
+      })),
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {
+          stacked: true,
+          ticks: {
+            color: themeColor('--muted'),
+            maxTicksLimit: 12,
+          },
+          grid: { display: false },
+        },
+        y: {
+          stacked: true,
+          ticks: {
+            color: themeColor('--muted'),
+            callback: v => fmtGBP(v, { notation: 'compact' }),
+          },
+          grid: { color: themeColor('--border') },
+        },
+      },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { color: themeColor('--text'), usePointStyle: true, font: { family: "'DM Sans', sans-serif", size: 12 } },
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${fmtGBP(ctx.parsed.y)}`,
+          },
+        },
+      },
+    },
+  });
+
+  // ── Share chart (donut) ──
+  const shareEntries = buckets
+    .map(b => ({ b, v: totals[b] }))
+    .filter(e => e.v > 0);
+  charts.share = new Chart(document.getElementById('share-chart'), {
+    type: 'doughnut',
+    data: {
+      labels: shareEntries.map(e => e.b),
+      datasets: [{
+        data: shareEntries.map(e => e.v),
+        backgroundColor: shareEntries.map(e => COLORS[e.b]),
+        borderColor: themeColor('--surface'),
+        borderWidth: 2,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: themeColor('--text'), usePointStyle: true, font: { family: "'DM Sans', sans-serif", size: 12 } },
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${fmtGBP(ctx.parsed)} (${Math.round(ctx.parsed / grandTotal * 100)}%)`,
+          },
+        },
+      },
+    },
+  });
+})();
+
+document.addEventListener('themechange', () => {
+  const muted = themeColor('--muted'), text = themeColor('--text'), border = themeColor('--border'), surface = themeColor('--surface');
+  if (charts.period) {
+    charts.period.options.scales.x.ticks.color = muted;
+    charts.period.options.scales.y.ticks.color = muted;
+    charts.period.options.scales.y.grid.color = border;
+    charts.period.options.plugins.legend.labels.color = text;
+    charts.period.update();
+  }
+  if (charts.share) {
+    charts.share.data.datasets[0].borderColor = surface;
+    charts.share.options.plugins.legend.labels.color = text;
+    charts.share.update();
+  }
+});
+</script>
+</body>
+</html>
