@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Balancing Costs - MyGridGB</title>
   <meta name="description" content="What it actually costs to keep the GB grid balanced minute to minute, broken down by fuel type from public Balancing Mechanism data - is it wind or gas driving the bill?">
+  <meta name="robots" content="noindex, nofollow">
   <link rel="canonical" href="https://www.mygridgb.co.uk/balancing-costs/">
   <meta property="og:type"        content="website">
   <meta property="og:url"         content="https://www.mygridgb.co.uk/balancing-costs/">
@@ -18,10 +19,33 @@
   <meta name="twitter:description" content="Is it wind or gas driving up balancing costs? A worked example from public BM data.">
   <meta name="twitter:image"       content="https://www.mygridgb.co.uk/images/mygridgb-logo.png">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="../assets/nav.js" defer></script>
   <script src="../assets/chartshare.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
+    #site-map {
+      height: 480px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    :root[data-theme="dark"] #site-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) #site-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
+    }
+    .map-legend {
+      display: flex;
+      gap: 20px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .map-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .leaflet-popup-content-wrapper { background: var(--surface); color: var(--text); }
+    .leaflet-popup-tip { background: var(--surface); }
     .demo-banner {
       background: var(--brand-bg);
       border: 1px solid #a8cce4;
@@ -90,6 +114,17 @@
     </div>
 
     <div class="chart-section">
+      <h2>Where the money went</h2>
+      <p>The individual gas plants and wind farms behind the largest balancing costs that day. Marker area is proportional to cost. These are the largest contributors identified by name, not every accepted bid or offer &mdash; smaller sites are omitted for clarity.</p>
+      <div id="site-map"></div>
+      <div class="map-legend">
+        <span><span class="map-dot" style="background:#6b7280"></span>Gas &mdash; paid to turn up</span>
+        <span><span class="map-dot" style="background:#0d9e6e"></span>Wind &mdash; paid to curtail</span>
+      </div>
+      <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Not an exhaustive or automated match &mdash; treat positions as indicative.</p>
+    </div>
+
+    <div class="chart-section">
       <h2>Where the day's balancing cost went</h2>
       <p>Share of the day's total balancing cost by fuel type of the generator being instructed.</p>
       <div style="position:relative; height:320px; max-width:420px; margin:0 auto;">
@@ -120,6 +155,7 @@
 <script>
 const themeColor = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const DATA_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-demo.json';
+const SITES_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-sites-demo.json';
 
 const COLORS = {
   Wind: '#0d9e6e',
@@ -259,6 +295,40 @@ const charts = {};
         },
       },
     },
+  });
+})();
+
+// ── Site map (largest gas plants and wind farms by cost) ──
+(async () => {
+  let sites;
+  try {
+    const resp = await fetch(SITES_URL);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    sites = (await resp.json()).sites;
+  } catch (e) {
+    document.getElementById('site-map').textContent = 'Could not load site data.';
+    console.error('Balancing sites load error:', e);
+    return;
+  }
+
+  const map = L.map('site-map', { scrollWheelZoom: false }).setView([54.8, -3.0], 5.4);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 10,
+  }).addTo(map);
+
+  const maxCost = Math.max(...sites.map(s => s.cost));
+  sites.forEach(s => {
+    const radius = 6 + Math.sqrt(s.cost / maxCost) * 24;
+    L.circleMarker([s.lat, s.lon], {
+      radius,
+      fillColor: COLORS[s.type],
+      color: COLORS[s.type],
+      weight: 1,
+      fillOpacity: 0.55,
+    })
+      .addTo(map)
+      .bindPopup(`<strong>${s.name}</strong><br>${s.type === 'Wind' ? 'Curtailment cost' : 'Balancing cost'}: ${fmtGBP(s.cost)}`);
   });
 })();
 
