@@ -34,6 +34,24 @@
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) #site-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
     }
+    .map-wrap { position: relative; }
+    .map-inset {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 1000;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 10px 4px;
+      width: 160px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+    }
+    .map-inset-chart { position: relative; height: 150px; }
+    @media (max-width: 560px) {
+      .map-inset { width: 92px; padding: 5px 5px 1px; top: 8px; right: 8px; }
+      .map-inset-chart { height: 80px; }
+    }
     .map-legend {
       display: flex;
       gap: 20px;
@@ -145,25 +163,21 @@
 
     <div class="chart-section">
       <h2>Where the money went</h2>
-      <p>The individual gas plants and wind farms behind the largest balancing costs over the selected period. Marker area is proportional to cost. These are the largest contributors identified by name, not every accepted bid or offer &mdash; smaller sites are omitted for clarity.</p>
-      <div id="site-map"></div>
+      <p>The individual gas plants and wind farms behind the largest balancing costs over the selected period, and how that cost splits by fuel type overall. Marker area on the map is proportional to cost &mdash; these are the largest contributors identified by name, not every accepted bid or offer, so smaller sites are omitted for clarity.</p>
+      <div class="map-wrap">
+        <div id="site-map"></div>
+        <div class="map-inset">
+          <div class="map-inset-chart">
+            <canvas id="share-chart"></canvas>
+          </div>
+        </div>
+      </div>
       <div class="map-legend">
         <span><span class="map-dot" style="background:#6b7280"></span>Gas &mdash; paid to turn up</span>
         <span><span class="map-dot" style="background:#0d9e6e"></span>Wind &mdash; paid to curtail</span>
+        <span><span class="map-dot" style="background:#f59e0b"></span>Other fuel types &mdash; share only, not mapped</span>
       </div>
-      <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative.</p>
-    </div>
-
-    <div class="chart-section">
-      <h2>Where the balancing cost went</h2>
-      <p>Share of the selected period's total balancing cost by fuel type of the generator being instructed.</p>
-      <div style="position:relative; height:320px; max-width:420px; margin:0 auto;">
-        <canvas id="share-chart" data-share
-          data-share-title="GB balancing cost by fuel type"
-          data-share-subtitle="Share of total balancing cost"
-          data-share-source="Source: Elexon Insights BMRS API"
-          data-share-filename="mygridgb-balancing-costs-share"></canvas>
-      </div>
+      <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative. The inset chart shows the full period's cost split across all fuel types, including those not individually mapped.</p>
     </div>
 
     <div class="chart-section">
@@ -341,10 +355,7 @@ function render(rangeDays) {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: {
-            position: 'bottom',
-            labels: { color: themeColor('--text'), usePointStyle: true, font: { family: "'DM Sans', sans-serif", size: 12 } },
-          },
+          legend: { display: false },
           tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${fmtGBP(ctx.parsed)} (${Math.round(ctx.parsed / grandTotal * 100)}%)` } },
         },
       },
@@ -418,7 +429,6 @@ document.addEventListener('themechange', () => {
   }
   if (charts.share) {
     charts.share.data.datasets[0].borderColor = surface;
-    charts.share.options.plugins.legend.labels.color = text;
     charts.share.update();
   }
 });
