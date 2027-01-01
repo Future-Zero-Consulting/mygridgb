@@ -614,15 +614,17 @@ function updateAreaChart(labels, datasets, maxTicksLimit) {
     charts.period.update();
   } else {
     charts.period = new Chart(document.getElementById('period-chart'), {
-      type: 'line',
+      type: 'bar',
       data: { labels, datasets },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
-        elements: { point: { radius: 0, hoverRadius: 3 }, line: { tension: 0, borderWidth: 1 } },
+        barPercentage: 1.0,
+        categoryPercentage: 1.0,
         scales: {
           x: {
+            stacked: true,
             ticks: { color: themeColor('--muted'), maxTicksLimit, autoSkip: true },
             grid: { display: false },
           },
@@ -707,9 +709,7 @@ function render(rangeDays) {
     label: b,
     data: allPeriods.map(p => p[b] || 0),
     backgroundColor: COLORS[b],
-    borderColor: COLORS[b],
-    fill: true,
-    pointRadius: 0,
+    borderWidth: 0,
   }));
   updateAreaChart(labels, datasets, 12);
   updateDonut(totals, grandTotal);
@@ -739,9 +739,7 @@ function renderToday() {
     label: b,
     data: byPeriod.map(p => p[b] || 0),
     backgroundColor: COLORS[b],
-    borderColor: COLORS[b],
-    fill: true,
-    pointRadius: 0,
+    borderWidth: 0,
   }));
   updateAreaChart(labels, datasets, 12);
   updateDonut(totals, grandTotal);
