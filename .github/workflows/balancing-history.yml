@@ -30,7 +30,7 @@ jobs:
 
       - name: Commit and push if changed
         run: |
-          if git diff --quiet -- data/balancing-costs-history.json; then
+          if [ -z "$(git status --porcelain -- data/balancing-costs-history.json)" ]; then
             echo "No changes"
             exit 0
           fi
