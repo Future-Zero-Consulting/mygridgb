@@ -324,7 +324,7 @@
     <div class="chart-section">
       <div class="view-tabs" id="view-tabs">
         <button type="button" class="view-tab active" data-view="paid">Who got paid</button>
-        <button type="button" class="view-tab" data-view="byday">By day</button>
+        <button type="button" class="view-tab" data-view="byday">By settlement period</button>
         <button type="button" class="view-tab" data-view="map">Map</button>
       </div>
 
@@ -486,6 +486,21 @@ function sumDict(target, source) {
   }
 }
 
+// Flattens each day's per-settlement-period totals into one chronological
+// list, for the settlement-period chart (which spans whatever date range is
+// currently selected, not just a single day).
+function combineByPeriod(days) {
+  return days.flatMap(d => d.byPeriod || []);
+}
+
+function periodLabel(p, multiDay) {
+  const d = new Date(p.startTime);
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/London' });
+  if (!multiDay) return time;
+  const date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+  return `${date} ${time}`;
+}
+
 function sumRange(days) {
   const totals = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
   const volumes = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
@@ -588,7 +603,10 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, t
     ${anyCredit ? '<div class="arithmetic-sub">A credit means that fuel type\u2019s accepted turn-down bids priced in below zero on balance &mdash; normal for wind curtailment, whose bids are usually priced below zero, so the system is credited rather than billed.</div>' : ''}`;
 }
 
-function updateBarChart(labels, datasets, maxTicksLimit) {
+// Stacked area chart, one point per settlement period (every 30 minutes) --
+// far too dense to read as discrete bars once a range spans more than a
+// day or two, so this is drawn as a continuous filled line instead.
+function updateAreaChart(labels, datasets, maxTicksLimit) {
   if (charts.period) {
     charts.period.data.labels = labels;
     charts.period.data.datasets = datasets;
@@ -596,15 +614,16 @@ function updateBarChart(labels, datasets, maxTicksLimit) {
     charts.period.update();
   } else {
     charts.period = new Chart(document.getElementById('period-chart'), {
-      type: 'bar',
+      type: 'line',
       data: { labels, datasets },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        elements: { point: { radius: 0, hoverRadius: 3 }, line: { tension: 0, borderWidth: 1 } },
         scales: {
           x: {
-            stacked: true,
-            ticks: { color: themeColor('--muted'), maxTicksLimit },
+            ticks: { color: themeColor('--muted'), maxTicksLimit, autoSkip: true },
             grid: { display: false },
           },
           y: {
@@ -666,8 +685,8 @@ function setActiveButton(value) {
 function render(rangeDays) {
   currentRangeDays = rangeDays;
   setActiveButton(rangeDays);
-  document.getElementById('period-chart-title').textContent = 'Balancing cost by day, by fuel type';
-  document.getElementById('period-chart-desc').textContent = "Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.";
+  document.getElementById('period-chart-title').textContent = 'Balancing cost by settlement period, by fuel type';
+  document.getElementById('period-chart-desc').textContent = "Every Balancing Mechanism bid and offer NESO accepted, settlement period by settlement period (every 30 minutes), grouped by fuel type. Positive is cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.";
 
   const allDays = historyData.days;
   const days = rangeDays > 0 ? allDays.slice(-rangeDays) : allDays;
@@ -681,17 +700,18 @@ function render(rangeDays) {
   renderHeadlineAndStats(`Over ${rangeLabel}`, totals, volumes, grandTotal, `${days.length} day${days.length === 1 ? '' : 's'}, all BM actions`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine);
   updateVerifyPrompt(days[0].date, days[days.length - 1].date, totals);
 
-  const labels = days.map(d => {
-    const dt = new Date(d.date + 'T00:00:00Z');
-    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  });
+  const allPeriods = combineByPeriod(days);
+  const multiDay = days.length > 1;
+  const labels = allPeriods.map(p => periodLabel(p, multiDay));
   const datasets = buckets.map(b => ({
     label: b,
-    data: days.map(d => d.totals[b] || 0),
+    data: allPeriods.map(p => p[b] || 0),
     backgroundColor: COLORS[b],
-    borderWidth: 0,
+    borderColor: COLORS[b],
+    fill: true,
+    pointRadius: 0,
   }));
-  updateBarChart(labels, datasets, days.length > 30 ? 15 : days.length);
+  updateAreaChart(labels, datasets, 12);
   updateDonut(totals, grandTotal);
   renderMap(bySite);
   renderPayPanels(bySiteUp, bySiteDown);
@@ -714,17 +734,16 @@ function renderToday() {
   renderHeadlineAndStats('Over the last 24 hours', totals, volumes, grandTotal, `${byPeriod.length} of 48 periods &middot; updated ${generatedTime}`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine);
   updateVerifyPrompt(byPeriod[0].date, byPeriod[byPeriod.length - 1].date, totals);
 
-  const labels = byPeriod.map(p => {
-    const d = new Date(p.startTime);
-    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/London' });
-  });
+  const labels = byPeriod.map(p => periodLabel(p, false));
   const datasets = buckets.map(b => ({
     label: b,
     data: byPeriod.map(p => p[b] || 0),
     backgroundColor: COLORS[b],
-    borderWidth: 0,
+    borderColor: COLORS[b],
+    fill: true,
+    pointRadius: 0,
   }));
-  updateBarChart(labels, datasets, 12);
+  updateAreaChart(labels, datasets, 12);
   updateDonut(totals, grandTotal);
   renderMap(bySite);
   renderPayPanels(bySiteUp, bySiteDown);
