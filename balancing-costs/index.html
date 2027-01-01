@@ -247,6 +247,7 @@
       letter-spacing: .03em;
     }
     .savings-teaser-figure { font-size: 28px; font-weight: 800; color: var(--brand); margin: 4px 0 2px; }
+    .savings-teaser-pct { font-size: 15px; font-weight: 600; color: var(--muted); }
     .savings-teaser-sub { color: var(--muted); font-size: 13.5px; }
     .savings-teaser-arrow { color: var(--brand); font-weight: 600; }
 
@@ -520,11 +521,13 @@ function billSharePct(costGBP, totalGenerationMWh) {
   const billValue = totalGenerationMWh * ASSUMED_PRICE_PER_MWH;
   return costGBP / billValue * 100;
 }
+function fmtPct(pct) {
+  return pct < 1 ? pct.toFixed(2) : pct.toFixed(1);
+}
 function billShareText(costGBP, totalGenerationMWh) {
   const pct = billSharePct(costGBP, totalGenerationMWh);
   if (pct == null) return '';
-  const pctStr = pct < 1 ? pct.toFixed(2) : pct.toFixed(1);
-  return ` Roughly <strong>${pctStr}%</strong> of what GB paid for electricity over this period, assuming an average price of 25p/kWh (about Ofgem's current price cap level).`;
+  return ` Roughly <strong>${fmtPct(pct)}%</strong> of what GB paid for electricity over this period, assuming an average price of 25p/kWh (about Ofgem's current price cap level).`;
 }
 
 const charts = {};
@@ -978,10 +981,11 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
     <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(counterfactualCost)} possible saving with a bigger grid</span></div>
     <div class="arithmetic-sub">${billShareText(counterfactualCost, generationTotalMWh)}</div>`;
 
+  const savingsPct = billSharePct(counterfactualCost, generationTotalMWh);
   savingsTeaser.style.display = '';
   savingsTeaser.innerHTML = `
     <div class="savings-teaser-label">Possible saving with a bigger grid</div>
-    <div class="savings-teaser-figure">${fmtGBPShort(counterfactualCost)}</div>
+    <div class="savings-teaser-figure">${fmtGBPShort(counterfactualCost)}${savingsPct != null ? ` <span class="savings-teaser-pct">(${fmtPct(savingsPct)}% of bills)</span>` : ''}</div>
     <div class="savings-teaser-sub">cheaper bills if the grid could carry the wind that got turned off, instead of replacing it with gas <span class="savings-teaser-arrow">&rarr;</span></div>`;
 }
 
