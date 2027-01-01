@@ -624,9 +624,12 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, t
   const entries = displayFineBuckets
     .map(b => [b, displayUpFine[b] || 0, displayDownFine[b] || 0])
     .filter(([, up, down]) => Math.abs(up) > 10000 || Math.abs(down) > 10000);
+  // Gas and Wind always lead (in that order, as the two the headline talks
+  // about), "Other" always trails; everything else sorts by size between them.
+  const rowRank = b => (b === 'Gas' ? -2 : b === 'Wind' ? -1 : b === 'Other' ? 1 : 0);
   entries.sort((a, b) => {
-    if (a[0] === 'Other') return 1;
-    if (b[0] === 'Other') return -1;
+    const rankDiff = rowRank(a[0]) - rowRank(b[0]);
+    if (rankDiff !== 0) return rankDiff;
     return Math.abs(b[1] + b[2]) - Math.abs(a[1] + a[2]);
   });
 
