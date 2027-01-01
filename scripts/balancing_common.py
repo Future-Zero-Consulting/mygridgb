@@ -157,20 +157,27 @@ def fetch_generation_by_period(date):
             continue
         readings[(r['settlementPeriod'], r['fuelType'])].append(r['generation'])
 
-    by_period = collections.defaultdict(lambda: {'Wind': 0.0, 'Gas': 0.0})
+    by_period = collections.defaultdict(lambda: {'Wind': 0.0, 'Gas': 0.0, 'Total': 0.0})
     for (period, fuel), values in readings.items():
         period_mwh = (sum(values) / len(values)) * 0.5
         if fuel == 'WIND':
             by_period[period]['Wind'] += period_mwh
         elif fuel in ('CCGT', 'OCGT'):
             by_period[period]['Gas'] += period_mwh
+        # 'Total' sums every FUELINST fuel type (incl. interconnectors and
+        # storage, which can be negative) as a rough proxy for GB demand --
+        # not a metered demand figure, but good enough for an order-of-
+        # magnitude "share of the electricity bill" comparison.
+        by_period[period]['Total'] += period_mwh
 
     return dict(by_period)
 
 
 def fetch_generation_mwh(date):
-    """Total GB generation (MWh) for Wind and Gas across all of `date`."""
+    """Total GB generation (MWh) for Wind, Gas and all fuel types combined,
+    across all of `date`."""
     by_period = fetch_generation_by_period(date)
     wind_mwh = sum(p['Wind'] for p in by_period.values())
     gas_mwh = sum(p['Gas'] for p in by_period.values())
-    return wind_mwh, gas_mwh
+    total_mwh = sum(p['Total'] for p in by_period.values())
+    return wind_mwh, gas_mwh, total_mwh

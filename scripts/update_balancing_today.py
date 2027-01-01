@@ -78,7 +78,7 @@ def main():
                            **finalize_bucket_dict(period_acc['fuel_totals'])})
 
     # Generation (MWh) for the same window, for the energy-volume comparison.
-    wind_mwh, gas_mwh = 0.0, 0.0
+    wind_mwh, gas_mwh, total_mwh = 0.0, 0.0, 0.0
     for date in {yesterday.isoformat(), today.isoformat()}:
         gen_by_period = fetch_generation_by_period(date)
         for p, rows in (yesterday_periods.items() if date == yesterday.isoformat() else today_periods.items()):
@@ -86,6 +86,7 @@ def main():
                 continue
             wind_mwh += gen_by_period[p]['Wind']
             gas_mwh += gen_by_period[p]['Gas']
+            total_mwh += gen_by_period[p]['Total']
 
     out = {
         'generated': now.isoformat(),
@@ -108,6 +109,7 @@ def main():
         'bySiteDown': finalize_site_dict(acc['site_down']),
         'generationWindMWh': round(wind_mwh),
         'generationGasMWh': round(gas_mwh),
+        'generationTotalMWh': round(total_mwh),
     }
 
     with open(OUT_PATH, 'w') as f:

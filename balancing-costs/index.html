@@ -140,10 +140,24 @@
       margin-top: 4px;
     }
     .arith-detail {
+      display: none;
       color: var(--muted);
       font-size: 13px;
       margin: -2px 0 6px 26px;
     }
+    #total-breakdown.show-detail .arith-detail { display: block; }
+    .arith-detail-toggle {
+      background: none;
+      border: none;
+      padding: 0;
+      margin: -4px 0 8px;
+      color: var(--brand);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .arith-detail-toggle:hover { text-decoration: underline; }
     .detail-line {
       color: var(--text);
       font-size: 15px;
@@ -443,7 +457,7 @@ function fmtGBP(n, opts = {}) {
 // precision reads as spurious accuracy and is harder to scan at a glance.
 function fmtGBPShort(n) {
   if (Math.abs(n) < 100000) return fmtGBP(n);
-  return fmtGBP(n, { notation: 'compact', maximumFractionDigits: 1 });
+  return fmtGBP(n, { notation: 'compact', maximumFractionDigits: 0 });
 }
 
 // Rounds to the nearest 1,000 MWh -- same reasoning as fmtGBPShort.
@@ -466,6 +480,24 @@ const FINE_LABELS = {
   Interconnector: 'interconnectors',
   Other: 'other power stations (nuclear, coal, oil)',
 };
+// Rough assumed average GB electricity price, used only to turn a balancing
+// cost into a "% of the electricity bill" comparison -- roughly Ofgem's
+// price cap level through 2026 (which moved in the 25-28p/kWh range this
+// year). Not the actual price paid by any specific household or business;
+// labelled wherever it's used so the assumption is visible.
+const ASSUMED_PRICE_PER_MWH = 250; // 25p/kWh
+function billSharePct(costGBP, totalGenerationMWh) {
+  if (!totalGenerationMWh) return null;
+  const billValue = totalGenerationMWh * ASSUMED_PRICE_PER_MWH;
+  return costGBP / billValue * 100;
+}
+function billShareText(costGBP, totalGenerationMWh) {
+  const pct = billSharePct(costGBP, totalGenerationMWh);
+  if (pct == null) return '';
+  const pctStr = pct < 1 ? pct.toFixed(2) : pct.toFixed(1);
+  return ` Roughly <strong>${pctStr}%</strong> of what GB paid for electricity over this period, assuming an average price of 25p/kWh (about Ofgem's current price cap level).`;
+}
+
 const charts = {};
 let historyData = null;
 let siteLookup = null;
@@ -474,6 +506,7 @@ let map = null;
 let mapMarkers = [];
 let currentRangeDays = 30;
 let payShareAttached = false;
+let breakdownDetailVisible = false;
 let zoneLayer = null;
 let activeZoneId = null;
 let lastMatchedSites = [];
@@ -509,7 +542,7 @@ function sumRange(days) {
   const totalsUpFine = { Gas: 0, Renewables: 0, Storage: 0, Interconnector: 0, Other: 0 };
   const totalsDownFine = { Gas: 0, Renewables: 0, Storage: 0, Interconnector: 0, Other: 0 };
   const bySite = {}, bySiteUp = {}, bySiteDown = {};
-  let generationWindMWh = 0, generationGasMWh = 0;
+  let generationWindMWh = 0, generationGasMWh = 0, generationTotalMWh = 0;
   let turnUpTotal = 0, turnDownTotal = 0;
   for (const d of days) {
     for (const b of buckets) {
@@ -526,12 +559,13 @@ function sumRange(days) {
     }
     generationWindMWh += d.generationWindMWh || 0;
     generationGasMWh += d.generationGasMWh || 0;
+    generationTotalMWh += d.generationTotalMWh || 0;
     sumDict(bySite, d.bySite);
     sumDict(bySiteUp, d.bySiteUp);
     sumDict(bySiteDown, d.bySiteDown);
   }
   const grandTotal = buckets.reduce((s, b) => s + totals[b], 0);
-  return { totals, volumes, volumesUp, volumesDown, totalsUpFine, totalsDownFine, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, turnUpTotal, turnDownTotal };
+  return { totals, volumes, volumesUp, volumesDown, totalsUpFine, totalsDownFine, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, generationTotalMWh, turnUpTotal, turnDownTotal };
 }
 
 function updateVerifyPrompt(fromDate, toDate, totals) {
@@ -554,7 +588,7 @@ Does this roughly check out? A sample day or two is enough to sanity-check the m
   if (el) el.value = prompt;
 }
 
-function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine) {
+function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine, generationTotalMWh) {
   const gasPct = Math.round(totals.Gas / grandTotal * 100);
   const windPct = Math.round(totals.Wind / grandTotal * 100);
   // Wind's net cashflow (bids + offers) occasionally nets to a credit rather than a cost,
@@ -592,15 +626,23 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, t
         : `${fmtGBPShort(down)} paid to produce less`);
     }
     return `
-      <div class="arith-row"><span class="sign ${isCredit ? 'sign-minus' : 'sign-plus'}">${isCredit ? '&minus;' : '+'}</span> <span>${fmtGBPShort(Math.abs(net))} net ${isCredit ? 'credit from' : 'cost from'} ${FINE_LABELS[b]}</span></div>
+      <div class="arith-row"><span class="sign ${isCredit ? 'sign-minus' : 'sign-plus'}">${isCredit ? '&minus;' : '+'}</span> <span>${fmtGBPShort(Math.abs(net))} net ${isCredit ? 'credit from' : 'payment to'} ${FINE_LABELS[b]}</span></div>
       <div class="arith-detail">${parts.join(' &middot; ')}</div>`;
   }).join('');
 
-  document.getElementById('total-breakdown').innerHTML = `
+  const breakdown = document.getElementById('total-breakdown');
+  breakdown.classList.toggle('show-detail', breakdownDetailVisible);
+  breakdown.innerHTML = `
     ${rowsHTML}
+    <button type="button" class="arith-detail-toggle" id="arith-detail-toggle">${breakdownDetailVisible ? 'Hide detail' : 'Show detail'}</button>
     <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(grandTotal)} total cost to balance the grid</span></div>
-    <div class="arithmetic-sub">${totalSub}</div>
-    ${anyCredit ? '<div class="arithmetic-sub">A credit means that fuel type\u2019s accepted turn-down bids priced in below zero on balance &mdash; normal for wind curtailment, whose bids are usually priced below zero, so the system is credited rather than billed.</div>' : ''}`;
+    <div class="arithmetic-sub">${totalSub}${billShareText(grandTotal, generationTotalMWh)}</div>
+    ${anyCredit ? '<div class="arithmetic-sub">A credit works the other way round: for that fuel type, being told to produce less actually made money for the system instead of costing it. This is normal for wind farms, which often agree up front to a below-zero price for cutting their output &mdash; so curtailing them is usually free, or better than free.</div>' : ''}`;
+  document.getElementById('arith-detail-toggle').addEventListener('click', () => {
+    breakdownDetailVisible = !breakdownDetailVisible;
+    breakdown.classList.toggle('show-detail', breakdownDetailVisible);
+    document.getElementById('arith-detail-toggle').textContent = breakdownDetailVisible ? 'Hide detail' : 'Show detail';
+  });
 }
 
 // Stacked area chart, one point per settlement period (every 30 minutes) --
@@ -692,14 +734,14 @@ function render(rangeDays) {
 
   const allDays = historyData.days;
   const days = rangeDays > 0 ? allDays.slice(-rangeDays) : allDays;
-  const { totals, volumes, volumesUp, volumesDown, totalsUpFine, totalsDownFine, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, turnUpTotal, turnDownTotal } = sumRange(days);
+  const { totals, volumes, volumesUp, volumesDown, totalsUpFine, totalsDownFine, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, generationTotalMWh, turnUpTotal, turnDownTotal } = sumRange(days);
 
   const startLabel = fmtDate(days[0].date);
   const endLabel = fmtDate(days[days.length - 1].date);
   const rangeLabel = days.length === 1 ? startLabel : `${startLabel} &ndash; ${endLabel} (${days.length} days)`;
   document.getElementById('demo-date-label').textContent = rangeLabel.replace(/&ndash;/, '–');
 
-  renderHeadlineAndStats(`Over ${rangeLabel}`, totals, volumes, grandTotal, `${days.length} day${days.length === 1 ? '' : 's'}, all BM actions`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine);
+  renderHeadlineAndStats(`Over ${rangeLabel}`, totals, volumes, grandTotal, `${days.length} day${days.length === 1 ? '' : 's'}, all BM actions`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine, generationTotalMWh);
   updateVerifyPrompt(days[0].date, days[days.length - 1].date, totals);
 
   const allPeriods = combineByPeriod(days);
@@ -715,7 +757,7 @@ function render(rangeDays) {
   updateDonut(totals, grandTotal);
   renderMap(bySite);
   renderPayPanels(bySiteUp, bySiteDown);
-  renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh);
+  renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh, generationTotalMWh);
 }
 
 function renderToday() {
@@ -724,14 +766,14 @@ function renderToday() {
   document.getElementById('period-chart-title').textContent = 'Balancing cost over the last 24 hours, by settlement period';
   document.getElementById('period-chart-desc').textContent = "Every Balancing Mechanism bid and offer NESO has accepted in the trailing 24 hours, settlement period by settlement period, grouped by fuel type. Updates roughly every 30 minutes as new periods settle.";
 
-  const { totals, volumes, volumesUp, volumesDown, totalsUp, totalsDown, totalsUpFine, totalsDownFine, grandTotal, byPeriod, bySite, bySiteUp, bySiteDown, windowStart, windowEnd, generated, generationWindMWh, generationGasMWh } = todayData;
+  const { totals, volumes, volumesUp, volumesDown, totalsUp, totalsDown, totalsUpFine, totalsDownFine, grandTotal, byPeriod, bySite, bySiteUp, bySiteDown, windowStart, windowEnd, generated, generationWindMWh, generationGasMWh, generationTotalMWh } = todayData;
   const generatedTime = new Date(generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   const fmtDT = iso => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   document.getElementById('demo-date-label').textContent = `Rolling 24 hours: ${fmtDT(windowStart)} \u2013 ${fmtDT(windowEnd)} (updated ${generatedTime} UK time)`;
 
   const turnUpTotal = buckets.reduce((s, b) => s + (totalsUp[b] || 0), 0);
   const turnDownTotal = buckets.reduce((s, b) => s + (totalsDown[b] || 0), 0);
-  renderHeadlineAndStats('Over the last 24 hours', totals, volumes, grandTotal, `${byPeriod.length} of 48 periods &middot; updated ${generatedTime}`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine);
+  renderHeadlineAndStats('Over the last 24 hours', totals, volumes, grandTotal, `${byPeriod.length} of 48 periods &middot; updated ${generatedTime}`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine, generationTotalMWh);
   updateVerifyPrompt(byPeriod[0].date, byPeriod[byPeriod.length - 1].date, totals);
 
   const labels = byPeriod.map(p => periodLabel(p, false));
@@ -745,7 +787,7 @@ function renderToday() {
   updateDonut(totals, grandTotal);
   renderMap(bySite);
   renderPayPanels(bySiteUp, bySiteDown);
-  renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh);
+  renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh, generationTotalMWh);
 }
 
 function matchedSites(bySite) {
@@ -891,7 +933,7 @@ function updatePayChart(canvasId, chartKey, items, sharedMax) {
   }
 }
 
-function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh) {
+function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh, generationTotalMWh) {
   const gasUpMWh = volumesUp.Gas || 0;
   const windDownMWh = Math.abs(volumesDown.Wind || 0);
   const curtailedSharePct = generationWindMWh > 0 ? Math.round((windDownMWh / generationWindMWh) * 100) : null;
@@ -913,7 +955,8 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
   document.getElementById('savings-breakdown').innerHTML = `
     <div class="arith-row"><span class="sign sign-plus">+</span> <span>${fmtGBPShort(counterfactualCost)} paid to gas at ${fmtGBP(avgGasUpPrice)}/MWh to cover the wind that was turned off</span></div>
     <div class="arith-row"><span class="sign sign-minus">&minus;</span> <span>£0 estimated cost if the grid could carry that wind instead (~£0/MWh)</span></div>
-    <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(counterfactualCost)} possible saving with a bigger grid</span></div>`;
+    <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(counterfactualCost)} possible saving with a bigger grid</span></div>
+    <div class="arithmetic-sub">${billShareText(counterfactualCost, generationTotalMWh)}</div>`;
 }
 
 function renderPayPanels(bySiteUp, bySiteDown) {

@@ -34,7 +34,7 @@ def build_day(date, fuel_raw, site_group):
             by_period.append({'period': period, 'startTime': start_time,
                                **finalize_bucket_dict(period_acc['fuel_totals'])})
 
-    wind_mwh, gas_mwh = fetch_generation_mwh(date)
+    wind_mwh, gas_mwh, total_mwh = fetch_generation_mwh(date)
 
     return {
         'date': date,
@@ -53,6 +53,7 @@ def build_day(date, fuel_raw, site_group):
         'bySiteDown': finalize_site_dict(acc['site_down']),
         'generationWindMWh': round(wind_mwh),
         'generationGasMWh': round(gas_mwh),
+        'generationTotalMWh': round(total_mwh),
     }
 
 
