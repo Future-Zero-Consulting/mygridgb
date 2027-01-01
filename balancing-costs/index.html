@@ -980,27 +980,33 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
   // "not gas" (GB has no coal left and only trace oil), since that's all the
   // generation-mix data this page pulls in can tell apart. "After" swaps the
   // gas burned to cover the curtailed wind back out for that wind itself.
-  let lowCarbonLine = '';
+  let lowCarbonBeforePct = null, lowCarbonAfterPct = null;
   if (generationTotalMWh > 0) {
-    const lowCarbonBeforePct = (generationTotalMWh - generationGasMWh) / generationTotalMWh * 100;
+    lowCarbonBeforePct = (generationTotalMWh - generationGasMWh) / generationTotalMWh * 100;
     const gasMWhAfter = Math.max(0, generationGasMWh - windDownMWh);
-    const lowCarbonAfterPct = (generationTotalMWh - gasMWhAfter) / generationTotalMWh * 100;
-    lowCarbonLine = `<div class="arithmetic-sub">Low-carbon share of generation (roughly -- everything except gas): <strong>${fmtPct(lowCarbonBeforePct)}%</strong> as it happened &rarr; <strong>${fmtPct(lowCarbonAfterPct)}%</strong> if the grid could have carried that wind instead.</div>`;
+    lowCarbonAfterPct = (generationTotalMWh - gasMWhAfter) / generationTotalMWh * 100;
   }
+  const lowCarbonFull = lowCarbonBeforePct != null
+    ? `<div class="arithmetic-sub">Low-carbon share of generation (roughly -- everything except gas): <strong>${fmtPct(lowCarbonBeforePct)}%</strong> as it happened &rarr; <strong>${fmtPct(lowCarbonAfterPct)}%</strong> if the grid could have carried that wind instead.</div>`
+    : '';
+  const lowCarbonShort = lowCarbonBeforePct != null
+    ? `<div class="savings-teaser-sub">Low-carbon share: <strong>${fmtPct(lowCarbonBeforePct)}%</strong> &rarr; <strong>${fmtPct(lowCarbonAfterPct)}%</strong></div>`
+    : '';
 
   document.getElementById('savings-breakdown').innerHTML = `
     <div class="arith-row"><span class="sign sign-plus">+</span> <span>${fmtGBPShort(counterfactualCost)} paid to gas at ${fmtGBP(avgGasUpPrice)}/MWh to cover the wind that was turned off</span></div>
     <div class="arith-row"><span class="sign sign-minus">&minus;</span> <span>£0 estimated cost if the grid could carry that wind instead (~£0/MWh)</span></div>
     <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(counterfactualCost)} possible saving with a bigger grid</span></div>
     <div class="arithmetic-sub">${billShareText(counterfactualCost, generationTotalMWh)}</div>
-    ${lowCarbonLine}`;
+    ${lowCarbonFull}`;
 
   const savingsPct = billSharePct(counterfactualCost, generationTotalMWh);
   savingsTeaser.style.display = '';
   savingsTeaser.innerHTML = `
     <div class="savings-teaser-label">Possible saving with a bigger grid</div>
     <div class="savings-teaser-figure">${fmtGBPShort(counterfactualCost)}${savingsPct != null ? ` <span class="savings-teaser-pct">(${fmtPct(savingsPct)}% of bills)</span>` : ''}</div>
-    <div class="savings-teaser-sub">cheaper bills if the grid could carry the wind that got turned off, instead of replacing it with gas <span class="savings-teaser-arrow">&rarr;</span></div>`;
+    <div class="savings-teaser-sub">cheaper bills if the grid could carry the wind that got turned off, instead of replacing it with gas</div>
+    ${lowCarbonShort}`;
 }
 
 function renderPayPanels(bySiteUp, bySiteDown) {
