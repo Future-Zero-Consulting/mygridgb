@@ -105,6 +105,14 @@
     }
     .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
     .map-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .cost-gradient-bar {
+      width: 90px;
+      height: 11px;
+      border-radius: 6px;
+      display: inline-block;
+      background: linear-gradient(to right, rgb(254,215,170), rgb(180,60,9));
+      vertical-align: middle;
+    }
     .leaflet-popup-content-wrapper { background: var(--surface); color: var(--text); }
     .leaflet-popup-tip { background: var(--surface); }
 
@@ -311,13 +319,14 @@
 <div class="page-wrap">
   <main>
     <h1 class="page-title">Balancing Costs</h1>
-    <p class="page-intro">Keeping the grid balanced second by second &mdash; paying generators to ramp up or down &mdash; costs money, and it shows up on every bill as part of Balancing Services Use of System (BSUoS) charges. Wind curtailment payments get most of the headlines. This page uses the same public Balancing Mechanism data NESO itself is settled against to show where the money actually goes.</p>
+    <p class="page-intro">Keeping the grid balanced second by second &mdash; paying generators to ramp up or down &mdash; costs money, and it shows up on every bill as part of Balancing Services Use of System (BSUoS) charges. Wind curtailment payments get most of the headlines.</p>
     <p class="page-intro">We need to balance the grid second by second for three main reasons:</p>
     <ul class="page-intro-list">
       <li><strong>Grid constraints</strong> &mdash; the transmission network can't always move power from where it's generated to where it's needed, so generators on the wrong side of a bottleneck get turned down (or up).</li>
       <li><strong>Forecasting errors</strong> &mdash; wind and demand forecasts are never perfect, so actual generation and consumption drift from what was planned.</li>
       <li><strong>Unplanned outages</strong> &mdash; power stations sometimes trip offline unexpectedly, and other generators have to be instructed to cover the shortfall.</li>
     </ul>
+    <p class="page-intro">This page uses the same public data to show where the balancing payments actually go.</p>
 
     <span id="demo-date-label" style="display:none"></span>
 
@@ -398,9 +407,7 @@
           </div>
         </div>
         <div class="map-legend">
-          <span><span class="map-dot" style="background:#6b7280"></span>Gas &mdash; paid to produce more</span>
-          <span><span class="map-dot" style="background:#0d9e6e"></span>Wind &mdash; paid to curtail</span>
-          <span><span class="map-dot" style="background:#f59e0b"></span>Other fuel types &mdash; share only, not mapped</span>
+          <span><span class="cost-gradient-bar"></span>Lower cost &rarr; higher cost (dot size and colour both reflect balancing cost at that site)</span>
         </div>
         <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative. The inset chart shows the full period's cost split across all fuel types, including those not individually mapped.</p>
       </div>
@@ -797,19 +804,30 @@ function matchedSites(bySite) {
     .filter(s => s && s.lat != null);
 }
 
+// Sequential amber->red scale so marker colour (not just size) reflects
+// balancing cost at that site, rather than which fuel type it is.
+function costColor(intensity) {
+  const light = [254, 215, 170];
+  const dark = [180, 60, 9];
+  const c = light.map((l, i) => Math.round(l + (dark[i] - l) * intensity));
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+}
+
 function drawSiteMarkers(matched) {
   mapMarkers.forEach(m => map.removeLayer(m));
   mapMarkers = [];
   if (!matched.length) return;
   const maxCost = Math.max(...matched.map(s => Math.abs(s.cost)));
   matched.forEach(s => {
-    const radius = 6 + Math.sqrt(Math.abs(s.cost) / maxCost) * 24;
+    const intensity = Math.sqrt(Math.abs(s.cost) / maxCost);
+    const radius = 6 + intensity * 24;
+    const color = costColor(intensity);
     const marker = L.circleMarker([s.lat, s.lon], {
       radius,
-      fillColor: COLORS[s.type],
-      color: COLORS[s.type],
+      fillColor: color,
+      color,
       weight: 1,
-      fillOpacity: 0.55,
+      fillOpacity: 0.7,
     })
       .addTo(map)
       .bindPopup(`<strong>${s.name}</strong>${s.owner ? ` <span style="font-weight:400">(${shortOwner(s.owner)})</span>` : ''}<br>${s.type === 'Wind' ? 'Curtailment cost' : 'Balancing cost'}: ${fmtGBP(s.cost)}`);
