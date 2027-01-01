@@ -126,6 +126,21 @@
       border-color: var(--brand);
       color: #fff;
     }
+    .range-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .range-btn .live-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #e0455a;
+      margin-right: 6px;
+      animation: live-pulse 1.8s ease-in-out infinite;
+    }
+    .range-btn.active .live-dot { background: #fff; }
+    @keyframes live-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
   </style>
 </head>
 <body>
@@ -139,6 +154,7 @@
     </div>
 
     <div class="range-picker" id="range-picker">
+      <button class="range-btn" id="today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
       <button class="range-btn" data-days="7">7 days</button>
       <button class="range-btn" data-days="30">30 days</button>
       <button class="range-btn" data-days="90">90 days</button>
@@ -150,8 +166,8 @@
     <div class="gas-stats" id="stats-row"></div>
 
     <div class="chart-section">
-      <h2>Balancing cost by day, by fuel type</h2>
-      <p>Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.</p>
+      <h2 id="period-chart-title">Balancing cost by day, by fuel type</h2>
+      <p id="period-chart-desc">Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.</p>
       <div style="position:relative; height:380px;">
         <canvas id="period-chart" data-share
           data-share-title="GB balancing cost by day"
@@ -200,6 +216,7 @@
 const themeColor = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const HISTORY_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-history.json';
 const SITES_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-sites.json';
+const TODAY_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-today.json';
 
 const COLORS = {
   Wind: '#0d9e6e',
@@ -221,6 +238,7 @@ const buckets = ['Wind', 'Gas', 'Interconnector', 'Other'];
 const charts = {};
 let historyData = null;
 let siteLookup = null;
+let todayData = null;
 let map = null;
 let mapMarkers = [];
 let currentRangeDays = 30;
@@ -242,21 +260,7 @@ function sumRange(days) {
   return { totals, volumes, grandTotal, bySite };
 }
 
-function render(rangeDays) {
-  currentRangeDays = rangeDays;
-  document.querySelectorAll('.range-btn').forEach(btn => {
-    btn.classList.toggle('active', Number(btn.dataset.days) === rangeDays);
-  });
-
-  const allDays = historyData.days;
-  const days = rangeDays > 0 ? allDays.slice(-rangeDays) : allDays;
-  const { totals, volumes, grandTotal, bySite } = sumRange(days);
-
-  const startLabel = fmtDate(days[0].date);
-  const endLabel = fmtDate(days[days.length - 1].date);
-  const rangeLabel = days.length === 1 ? startLabel : `${startLabel} &ndash; ${endLabel} (${days.length} days)`;
-  document.getElementById('demo-date-label').textContent = rangeLabel.replace(/&ndash;/, '–');
-
+function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub) {
   const gasPct = Math.round(totals.Gas / grandTotal * 100);
   const windPct = Math.round(totals.Wind / grandTotal * 100);
   // Wind's net cashflow (bids + offers) occasionally nets to a credit rather than a cost,
@@ -266,12 +270,11 @@ function render(rangeDays) {
   const ratio = windIsCost ? (totals.Gas / totals.Wind).toFixed(1) : null;
 
   document.getElementById('headline-text').innerHTML = windIsCost
-    ? `Over ${rangeLabel}, balancing the grid around gas plants cost <strong>${fmtGBP(totals.Gas)}</strong> &mdash; ` +
+    ? `${leadIn}, balancing the grid around gas plants cost <strong>${fmtGBP(totals.Gas)}</strong> &mdash; ` +
       `${ratio}&times; more than the <strong>${fmtGBP(totals.Wind)}</strong> paid to curtail wind.`
-    : `Over ${rangeLabel}, balancing the grid around gas plants cost <strong>${fmtGBP(totals.Gas)}</strong>. ` +
+    : `${leadIn}, balancing the grid around gas plants cost <strong>${fmtGBP(totals.Gas)}</strong>. ` +
       `Wind turn-down, netted across all accepted bids and offers, came out as a credit of <strong>${fmtGBP(Math.abs(totals.Wind))}</strong> over this period.`;
 
-  // ── Stat strip ──
   const statsRow = document.getElementById('stats-row');
   const stat = (label, value, sub) => `
     <div class="stat-card highlight">
@@ -280,38 +283,29 @@ function render(rangeDays) {
       <div class="stat-sub">${sub}</div>
     </div>`;
   statsRow.innerHTML =
-    stat('Total balancing cost', fmtGBP(grandTotal), `${days.length} day${days.length === 1 ? '' : 's'}, all BM actions`) +
+    stat('Total balancing cost', fmtGBP(grandTotal), totalSub) +
     stat('Gas balancing cost', fmtGBP(totals.Gas), `${gasPct}% of the total &middot; ${Math.round(volumes.Gas).toLocaleString()} MWh turned up`) +
     stat(windIsCost ? 'Wind curtailment cost' : 'Wind curtailment, net credit', fmtGBP(Math.abs(totals.Wind)), `${Math.abs(windPct)}% of the total &middot; ${Math.abs(Math.round(volumes.Wind)).toLocaleString()} MWh curtailed`) +
     stat('Gas : wind cost ratio', windIsCost ? ratio + ' : 1' : 'n/a', windIsCost ? 'gas balancing cost per £1 of wind curtailment' : 'wind netted a credit this period, so no ratio applies');
+}
 
-  // ── Per-day chart (stacked bar) ──
-  const labels = days.map(d => {
-    const dt = new Date(d.date + 'T00:00:00Z');
-    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  });
-  const periodDatasets = buckets.map(b => ({
-    label: b,
-    data: days.map(d => d.totals[b] || 0),
-    backgroundColor: COLORS[b],
-    borderWidth: 0,
-  }));
+function updateBarChart(labels, datasets, maxTicksLimit) {
   if (charts.period) {
     charts.period.data.labels = labels;
-    charts.period.data.datasets = periodDatasets;
-    charts.period.options.scales.x.ticks.maxTicksLimit = days.length > 30 ? 15 : days.length;
+    charts.period.data.datasets = datasets;
+    charts.period.options.scales.x.ticks.maxTicksLimit = maxTicksLimit;
     charts.period.update();
   } else {
     charts.period = new Chart(document.getElementById('period-chart'), {
       type: 'bar',
-      data: { labels, datasets: periodDatasets },
+      data: { labels, datasets },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
           x: {
             stacked: true,
-            ticks: { color: themeColor('--muted'), maxTicksLimit: days.length > 30 ? 15 : days.length },
+            ticks: { color: themeColor('--muted'), maxTicksLimit },
             grid: { display: false },
           },
           y: {
@@ -330,8 +324,9 @@ function render(rangeDays) {
       },
     });
   }
+}
 
-  // ── Share chart (donut) ──
+function updateDonut(totals, grandTotal) {
   const shareEntries = buckets.map(b => ({ b, v: totals[b] })).filter(e => e.v > 0);
   if (charts.share) {
     charts.share.data.labels = shareEntries.map(e => e.b);
@@ -361,7 +356,71 @@ function render(rangeDays) {
       },
     });
   }
+}
 
+function setActiveButton(value) {
+  document.querySelectorAll('.range-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.days === String(value));
+  });
+}
+
+function render(rangeDays) {
+  currentRangeDays = rangeDays;
+  setActiveButton(rangeDays);
+  document.getElementById('period-chart-title').textContent = 'Balancing cost by day, by fuel type';
+  document.getElementById('period-chart-desc').textContent = "Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.";
+
+  const allDays = historyData.days;
+  const days = rangeDays > 0 ? allDays.slice(-rangeDays) : allDays;
+  const { totals, volumes, grandTotal, bySite } = sumRange(days);
+
+  const startLabel = fmtDate(days[0].date);
+  const endLabel = fmtDate(days[days.length - 1].date);
+  const rangeLabel = days.length === 1 ? startLabel : `${startLabel} &ndash; ${endLabel} (${days.length} days)`;
+  document.getElementById('demo-date-label').textContent = rangeLabel.replace(/&ndash;/, '–');
+
+  renderHeadlineAndStats(`Over ${rangeLabel}`, totals, volumes, grandTotal, `${days.length} day${days.length === 1 ? '' : 's'}, all BM actions`);
+
+  const labels = days.map(d => {
+    const dt = new Date(d.date + 'T00:00:00Z');
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  });
+  const datasets = buckets.map(b => ({
+    label: b,
+    data: days.map(d => d.totals[b] || 0),
+    backgroundColor: COLORS[b],
+    borderWidth: 0,
+  }));
+  updateBarChart(labels, datasets, days.length > 30 ? 15 : days.length);
+  updateDonut(totals, grandTotal);
+  renderMap(bySite);
+}
+
+function renderToday() {
+  currentRangeDays = 'live';
+  setActiveButton('live');
+  document.getElementById('period-chart-title').textContent = 'Balancing cost over the last 24 hours, by settlement period';
+  document.getElementById('period-chart-desc').textContent = "Every Balancing Mechanism bid and offer NESO has accepted in the trailing 24 hours, settlement period by settlement period, grouped by fuel type. Updates roughly every 30 minutes as new periods settle.";
+
+  const { totals, volumes, grandTotal, byPeriod, bySite, windowStart, windowEnd, generated } = todayData;
+  const generatedTime = new Date(generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+  const fmtDT = iso => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+  document.getElementById('demo-date-label').textContent = `Rolling 24 hours: ${fmtDT(windowStart)} \u2013 ${fmtDT(windowEnd)} (updated ${generatedTime} UK time)`;
+
+  renderHeadlineAndStats('Over the last 24 hours', totals, volumes, grandTotal, `${byPeriod.length} of 48 periods &middot; updated ${generatedTime}`);
+
+  const labels = byPeriod.map(p => {
+    const d = new Date(p.startTime);
+    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/London' });
+  });
+  const datasets = buckets.map(b => ({
+    label: b,
+    data: byPeriod.map(p => p[b] || 0),
+    backgroundColor: COLORS[b],
+    borderWidth: 0,
+  }));
+  updateBarChart(labels, datasets, 12);
+  updateDonut(totals, grandTotal);
   renderMap(bySite);
 }
 
@@ -404,13 +463,30 @@ function renderMap(bySite) {
     return;
   }
 
+  // "Today" is a nice-to-have on top of the history — don't fail the whole page if it's missing.
+  try {
+    const todayResp = await fetch(TODAY_URL);
+    if (todayResp.ok) todayData = await todayResp.json();
+  } catch (e) {
+    console.error('Today snapshot load error:', e);
+  }
+
   map = L.map('site-map', { scrollWheelZoom: false }).setView([54.8, -3.0], 5.4);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     maxZoom: 10,
   }).addTo(map);
 
-  document.querySelectorAll('.range-btn').forEach(btn => {
+  const todayBtn = document.getElementById('today-btn');
+  if (todayData && todayData.byPeriod && todayData.byPeriod.length) {
+    todayBtn.addEventListener('click', renderToday);
+  } else {
+    todayBtn.disabled = true;
+    todayBtn.title = 'Live data not available right now';
+  }
+
+  document.querySelectorAll('.range-btn[data-days]').forEach(btn => {
+    if (btn.dataset.days === 'live') return;
     btn.addEventListener('click', () => render(Number(btn.dataset.days)));
   });
 
