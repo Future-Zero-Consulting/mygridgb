@@ -118,6 +118,7 @@
     }
     .demo-banner strong { color: var(--brand); }
 
+    #stats-row { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
     .verify-box {
       background: var(--surface);
       border: 1px dashed var(--border);
@@ -129,7 +130,9 @@
       font-size: 13.5px;
       color: var(--text);
       margin-bottom: 10px;
+      cursor: pointer;
     }
+    .verify-box[open] .verify-head { margin-bottom: 10px; }
     .verify-head strong { color: var(--brand); }
     .verify-textarea {
       width: 100%;
@@ -142,6 +145,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px 12px;
+      margin-top: 10px;
       margin-bottom: 10px;
       resize: vertical;
     }
@@ -212,6 +216,28 @@
       0%, 100% { opacity: 1; }
       50% { opacity: 0.35; }
     }
+    .view-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .view-tab {
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 16px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+    }
+    .view-tab:hover { color: var(--text); }
+    .view-tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
   </style>
 </head>
 <body>
@@ -237,89 +263,88 @@
     <div class="gas-stats" id="stats-row"></div>
 
     <div class="chart-section">
-      <h2>Who actually gets paid</h2>
-      <p>Same data, split by direction. On the left, the named gas plants and wind farms paid to turn <strong>down</strong> &mdash; mostly wind curtailment. On the right, who gets paid to turn <strong>up</strong> &mdash; overwhelmingly gas.</p>
-      <div class="pay-grid">
-        <div class="pay-col">
-          <div class="pay-col-head">
-            <span class="pay-dot" style="background:#0d9e6e"></span>
-            <div>
-              <div class="pay-col-title">Paid to turn DOWN</div>
-              <div class="pay-col-total" id="turndown-total">&mdash;</div>
+      <div class="view-tabs" id="view-tabs">
+        <button type="button" class="view-tab active" data-view="paid">Who gets paid</button>
+        <button type="button" class="view-tab" data-view="byday">By day</button>
+        <button type="button" class="view-tab" data-view="map">Map</button>
+      </div>
+
+      <div class="view-panel active" id="panel-paid">
+        <p>Same data, split by direction. On the left, the named gas plants and wind farms paid to turn <strong>down</strong> &mdash; mostly wind curtailment. On the right, who gets paid to turn <strong>up</strong> &mdash; overwhelmingly gas.</p>
+        <div class="pay-grid">
+          <div class="pay-col">
+            <div class="pay-col-head">
+              <span class="pay-dot" style="background:#0d9e6e"></span>
+              <div>
+                <div class="pay-col-title">Paid to turn DOWN</div>
+                <div class="pay-col-total" id="turndown-total">&mdash;</div>
+              </div>
+            </div>
+            <div style="position:relative; height:320px;">
+              <canvas id="turndown-chart" data-share
+                data-share-title="Who gets paid to turn down"
+                data-share-subtitle="Largest named recipients of GB balancing turn-down payments"
+                data-share-source="Source: Elexon Insights BMRS API"
+                data-share-filename="mygridgb-balancing-turndown"></canvas>
             </div>
           </div>
-          <div style="position:relative; height:320px;">
-            <canvas id="turndown-chart" data-share
-              data-share-title="Who gets paid to turn down"
-              data-share-subtitle="Largest named recipients of GB balancing turn-down payments"
-              data-share-source="Source: Elexon Insights BMRS API"
-              data-share-filename="mygridgb-balancing-turndown"></canvas>
+          <div class="pay-col">
+            <div class="pay-col-head">
+              <span class="pay-dot" style="background:#6b7280"></span>
+              <div>
+                <div class="pay-col-title">Paid to turn UP</div>
+                <div class="pay-col-total" id="turnup-total">&mdash;</div>
+              </div>
+            </div>
+            <div style="position:relative; height:320px;">
+              <canvas id="turnup-chart" data-share
+                data-share-title="Who gets paid to turn up"
+                data-share-subtitle="Largest named recipients of GB balancing turn-up payments"
+                data-share-source="Source: Elexon Insights BMRS API"
+                data-share-filename="mygridgb-balancing-turnup"></canvas>
+            </div>
           </div>
         </div>
-        <div class="pay-col">
-          <div class="pay-col-head">
-            <span class="pay-dot" style="background:#6b7280"></span>
-            <div>
-              <div class="pay-col-title">Paid to turn UP</div>
-              <div class="pay-col-total" id="turnup-total">&mdash;</div>
-            </div>
-          </div>
-          <div style="position:relative; height:320px;">
-            <canvas id="turnup-chart" data-share
-              data-share-title="Who gets paid to turn up"
-              data-share-subtitle="Largest named recipients of GB balancing turn-up payments"
-              data-share-source="Source: Elexon Insights BMRS API"
-              data-share-filename="mygridgb-balancing-turnup"></canvas>
-          </div>
+        <p class="data-note">Shows the largest named contributors only (same site list as the map) &mdash; totals above each chart cover just those identified sites, not every accepted bid or offer.</p>
+      </div>
+
+      <div class="view-panel" id="panel-byday">
+        <h2 id="period-chart-title">Balancing cost by day, by fuel type</h2>
+        <p id="period-chart-desc">Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.</p>
+        <div style="position:relative; height:380px;">
+          <canvas id="period-chart" data-share
+            data-share-title="GB balancing cost by day"
+            data-share-subtitle="Accepted BM bid/offer cashflow by fuel type"
+            data-share-source="Source: Elexon Insights BMRS API"
+            data-share-filename="mygridgb-balancing-costs-period"></canvas>
         </div>
       </div>
-      <p class="data-note">Shows the largest named contributors only (same site list as the map below) &mdash; totals above each chart cover just those identified sites, not every accepted bid or offer.</p>
+
+      <div class="view-panel" id="panel-map">
+        <p>Grid regions shaded by balancing cost &mdash; solid regions are the 14 real GB electricity distribution (DNO) licence areas from NESO's own GIS boundaries; dashed regions are approximate offshore sea areas (not an official zone standard, since offshore wind has none) grouping wind farms by the nearest stretch of coast. Click a region to see the individual gas plants and wind farms behind its cost.</p>
+        <div class="map-wrap">
+          <div id="site-map"></div>
+          <button type="button" class="zone-back-btn" id="zone-back-btn">&larr; All zones</button>
+          <div class="map-inset">
+            <div class="map-inset-chart">
+              <canvas id="share-chart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="map-legend">
+          <span><span class="map-dot" style="background:#6b7280"></span>Gas &mdash; paid to turn up</span>
+          <span><span class="map-dot" style="background:#0d9e6e"></span>Wind &mdash; paid to curtail</span>
+          <span><span class="map-dot" style="background:#f59e0b"></span>Other fuel types &mdash; share only, not mapped</span>
+        </div>
+        <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative. The inset chart shows the full period's cost split across all fuel types, including those not individually mapped.</p>
+      </div>
     </div>
 
-    <div class="chart-section">
-      <h2>Similar energy, very different price</h2>
-      <p id="energy-lead-text"></p>
-      <div class="gas-stats" id="energy-stats-row"></div>
-      <p class="data-note" id="energy-note"></p>
-    </div>
-
-    <div class="verify-box">
-      <div class="verify-head">🤖 <strong>Don't take our word for it.</strong> Paste this into Claude, ChatGPT or any AI agent that can fetch web data, and it'll independently check the numbers above against Elexon's public API.</div>
+    <details class="verify-box">
+      <summary class="verify-head">🤖 <strong>Don't take our word for it.</strong> Paste this into Claude, ChatGPT or any AI agent that can fetch web data, and it'll independently check the numbers above against Elexon's public API.</summary>
       <textarea id="verify-prompt" class="verify-textarea" readonly rows="7"></textarea>
       <button class="range-btn" id="copy-prompt-btn">Copy prompt</button>
-    </div>
-
-    <div class="chart-section">
-      <h2 id="period-chart-title">Balancing cost by day, by fuel type</h2>
-      <p id="period-chart-desc">Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.</p>
-      <div style="position:relative; height:380px;">
-        <canvas id="period-chart" data-share
-          data-share-title="GB balancing cost by day"
-          data-share-subtitle="Accepted BM bid/offer cashflow by fuel type"
-          data-share-source="Source: Elexon Insights BMRS API"
-          data-share-filename="mygridgb-balancing-costs-period"></canvas>
-      </div>
-    </div>
-
-    <div class="chart-section">
-      <h2>Where the money went</h2>
-      <p>Grid regions shaded by balancing cost &mdash; solid regions are the 14 real GB electricity distribution (DNO) licence areas from NESO's own GIS boundaries; dashed regions are approximate offshore sea areas (not an official zone standard, since offshore wind has none) grouping wind farms by the nearest stretch of coast. Click a region to see the individual gas plants and wind farms behind its cost.</p>
-      <div class="map-wrap">
-        <div id="site-map"></div>
-        <button type="button" class="zone-back-btn" id="zone-back-btn">&larr; All zones</button>
-        <div class="map-inset">
-          <div class="map-inset-chart">
-            <canvas id="share-chart"></canvas>
-          </div>
-        </div>
-      </div>
-      <div class="map-legend">
-        <span><span class="map-dot" style="background:#6b7280"></span>Gas &mdash; paid to turn up</span>
-        <span><span class="map-dot" style="background:#0d9e6e"></span>Wind &mdash; paid to curtail</span>
-        <span><span class="map-dot" style="background:#f59e0b"></span>Other fuel types &mdash; share only, not mapped</span>
-      </div>
-      <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative. The inset chart shows the full period's cost split across all fuel types, including those not individually mapped.</p>
-    </div>
+    </details>
 
     <div class="chart-section">
       <h2>How this is calculated</h2>
@@ -339,10 +364,11 @@
 
 <script>
 const themeColor = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const HISTORY_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-history.json';
-const SITES_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-sites.json';
-const TODAY_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-today.json';
-const ZONES_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-zones.geojson';
+const LOCAL_PREVIEW = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+const HISTORY_URL = LOCAL_PREVIEW ? '../data/balancing-costs-history.json' : 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-history.json';
+const SITES_URL = LOCAL_PREVIEW ? '../data/balancing-sites.json' : 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-sites.json';
+const TODAY_URL = LOCAL_PREVIEW ? '../data/balancing-costs-today.json' : 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-today.json';
+const ZONES_URL = LOCAL_PREVIEW ? '../data/balancing-zones.geojson' : 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-zones.geojson';
 
 const COLORS = {
   Wind: '#0d9e6e',
@@ -616,7 +642,7 @@ function drawSiteMarkers(matched) {
       fillOpacity: 0.55,
     })
       .addTo(map)
-      .bindPopup(`<strong>${s.name}</strong><br>${s.type === 'Wind' ? 'Curtailment cost' : 'Balancing cost'}: ${fmtGBP(s.cost)}`);
+      .bindPopup(`<strong>${s.name}</strong>${s.owner ? ` <span style="font-weight:400">(${shortOwner(s.owner)})</span>` : ''}<br>${s.type === 'Wind' ? 'Curtailment cost' : 'Balancing cost'}: ${fmtGBP(s.cost)}`);
     mapMarkers.push(marker);
   });
 }
@@ -680,6 +706,15 @@ function renderMap(bySite) {
   }
 }
 
+function shortOwner(owner) {
+  if (!owner) return '';
+  let s = owner.replace(/\s+(Limited|Ltd\.?|plc|LLP|Inc\.?)$/i, '').trim();
+  if (s === s.toUpperCase() && s.length > 3) {
+    s = s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+  }
+  return s;
+}
+
 function matchAndRankSites(bySiteDir, maxItems) {
   if (!siteLookup) return [];
   return Object.entries(bySiteDir)
@@ -689,14 +724,15 @@ function matchAndRankSites(bySiteDir, maxItems) {
     .slice(0, maxItems);
 }
 
-function updatePayChart(canvasId, chartKey, items) {
-  const labels = items.map(s => s.name);
+function updatePayChart(canvasId, chartKey, items, sharedMax) {
+  const labels = items.map(s => s.owner ? [s.name, `(${shortOwner(s.owner)})`] : [s.name]);
   const data = items.map(s => s.cost);
   const colors = items.map(s => COLORS[s.type]);
   if (charts[chartKey]) {
     charts[chartKey].data.labels = labels;
     charts[chartKey].data.datasets[0].data = data;
     charts[chartKey].data.datasets[0].backgroundColor = colors;
+    charts[chartKey].options.scales.x.max = sharedMax;
     charts[chartKey].update();
   } else {
     charts[chartKey] = new Chart(document.getElementById(canvasId), {
@@ -708,6 +744,8 @@ function updatePayChart(canvasId, chartKey, items) {
         maintainAspectRatio: false,
         scales: {
           x: {
+            min: 0,
+            max: sharedMax,
             ticks: { color: themeColor('--muted'), callback: v => fmtGBP(v, { notation: 'compact' }) },
             grid: { color: themeColor('--border') },
           },
@@ -728,35 +766,20 @@ function updatePayChart(canvasId, chartKey, items) {
 function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh) {
   const gasUpMWh = volumesUp.Gas || 0;
   const windDownMWh = Math.abs(volumesDown.Wind || 0);
-  const closerPct = gasUpMWh === 0 ? 0 : Math.round((1 - Math.abs(gasUpMWh - windDownMWh) / Math.max(gasUpMWh, windDownMWh)) * 100);
-
   const curtailedSharePct = generationWindMWh > 0 ? Math.round((windDownMWh / generationWindMWh) * 100) : null;
-
   const avgGasUpPrice = gasUpMWh > 0 ? totals.Gas / gasUpMWh : null;
   const counterfactualCost = avgGasUpPrice != null ? windDownMWh * avgGasUpPrice : null;
 
-  document.getElementById('energy-lead-text').innerHTML =
-    `The gas turned up and the wind turned down aren't wildly different in scale &mdash; it's the price per unit of energy that diverges. ` +
-    `<strong>${Math.round(gasUpMWh).toLocaleString()} MWh</strong> of gas generation was turned up, against <strong>${Math.round(windDownMWh).toLocaleString()} MWh</strong> of wind turned down` +
-    (curtailedSharePct != null ? ` (about ${curtailedSharePct}% of all GB wind generation over this period).` : '.');
-
-  const statsRow = document.getElementById('energy-stats-row');
+  const statsRow = document.getElementById('stats-row');
   const stat = (label, value, sub) => `
     <div class="stat-card highlight">
       <div class="stat-label">${label}</div>
       <div class="stat-val">${value}</div>
       <div class="stat-sub">${sub}</div>
     </div>`;
-  statsRow.innerHTML =
-    stat('Gas turned up', `${Math.round(gasUpMWh).toLocaleString()} MWh`, 'energy from gas plants ramped up by the Balancing Mechanism') +
-    stat('Wind turned down', `${Math.round(windDownMWh).toLocaleString()} MWh`, 'energy from wind farms curtailed by the Balancing Mechanism') +
-    stat('Wind curtailed as share of wind output', curtailedSharePct != null ? `${curtailedSharePct}%` : 'n/a', curtailedSharePct != null ? `out of ${Math.round(generationWindMWh).toLocaleString()} MWh total GB wind generation` : 'generation data unavailable') +
-    stat('Est. cost of gas backfilling curtailed wind', counterfactualCost != null ? fmtGBP(counterfactualCost) : 'n/a', counterfactualCost != null ? `${Math.round(windDownMWh).toLocaleString()} MWh &times; ${fmtGBP(avgGasUpPrice)}/MWh average gas turn-up price` : 'no gas turn-up this period');
-
-  document.getElementById('energy-note').innerHTML =
-    `<strong>How to read the cost estimate:</strong> when wind is curtailed, gas plants are typically turned up to replace that lost output. ` +
-    `This estimate assumes the curtailed wind MWh was replaced 1:1 by gas, at the average price GB paid to turn gas up over this period &mdash; ` +
-    `a simplified figure for what enough grid capacity (transmission and interconnection) to actually deliver that wind might have saved, not a precise counterfactual.`;
+  statsRow.insertAdjacentHTML('beforeend',
+    stat('Wind curtailed, share of output', curtailedSharePct != null ? `${curtailedSharePct}%` : 'n/a', curtailedSharePct != null ? `${Math.round(windDownMWh).toLocaleString()} of ${Math.round(generationWindMWh).toLocaleString()} MWh total wind generation` : 'generation data unavailable') +
+    stat('Est. cost if gas backfilled that wind', counterfactualCost != null ? fmtGBP(counterfactualCost) : 'n/a', counterfactualCost != null ? `${Math.round(windDownMWh).toLocaleString()} MWh curtailed &times; ${fmtGBP(avgGasUpPrice)}/MWh avg gas turn-up price &mdash; a simplified estimate, not a precise counterfactual` : 'no gas turn-up this period'));
 }
 
 function renderPayPanels(bySiteUp, bySiteDown) {
@@ -768,8 +791,9 @@ function renderPayPanels(bySiteUp, bySiteDown) {
   document.getElementById('turndown-total').textContent = fmtGBP(downTotal);
   document.getElementById('turnup-total').textContent = fmtGBP(upTotal);
 
-  updatePayChart('turndown-chart', 'turndown', downItems);
-  updatePayChart('turnup-chart', 'turnup', upItems);
+  const maxVal = Math.max(1, ...downItems.map(s => s.cost), ...upItems.map(s => s.cost));
+  updatePayChart('turndown-chart', 'turndown', downItems, maxVal);
+  updatePayChart('turnup-chart', 'turnup', upItems, maxVal);
 }
 
 (async () => {
@@ -834,6 +858,24 @@ function renderPayPanels(bySiteUp, bySiteDown) {
   document.querySelectorAll('.range-btn[data-days]').forEach(btn => {
     if (btn.dataset.days === 'live') return;
     btn.addEventListener('click', () => render(Number(btn.dataset.days)));
+  });
+
+  document.querySelectorAll('.view-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.view-tab').forEach(t => t.classList.toggle('active', t === tab));
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tab.dataset.view}`));
+      requestAnimationFrame(() => {
+        if (tab.dataset.view === 'paid') {
+          if (charts.turndown) charts.turndown.resize();
+          if (charts.turnup) charts.turnup.resize();
+        } else if (tab.dataset.view === 'byday') {
+          if (charts.period) charts.period.resize();
+        } else if (tab.dataset.view === 'map') {
+          if (map) map.invalidateSize();
+          if (charts.share) charts.share.resize();
+        }
+      });
+    });
   });
 
   const copyBtn = document.getElementById('copy-prompt-btn');
