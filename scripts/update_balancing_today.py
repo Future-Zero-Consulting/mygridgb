@@ -36,7 +36,7 @@ def main():
     today = now.date()
     yesterday = today - datetime.timedelta(days=1)
 
-    fuel_raw, site_group = load_bmu_maps()
+    fuel_raw, site_group, solar_ids = load_bmu_maps()
 
     # How many of today's periods have settled so far (stop at first empty —
     # periods beyond "now" genuinely don't exist yet).
@@ -70,8 +70,8 @@ def main():
         period_acc = new_accumulators()
         start_time = None
         for r in rows:
-            accumulate(acc, r, fuel_raw, site_group)
-            accumulate(period_acc, r, fuel_raw, site_group)
+            accumulate(acc, r, fuel_raw, site_group, solar_ids)
+            accumulate(period_acc, r, fuel_raw, site_group, solar_ids)
             if start_time is None:
                 start_time = r['startTime']
         by_period.append({'date': date, 'period': period, 'startTime': start_time,

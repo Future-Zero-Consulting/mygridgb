@@ -131,6 +131,11 @@
       font-size: 13.5px;
       margin-top: 4px;
     }
+    .arith-total-sub {
+      color: var(--muted);
+      font-size: 14.5px;
+      margin-top: 4px;
+    }
     .arith-detail {
       display: none;
       color: var(--muted);
@@ -469,14 +474,20 @@ function fmtDate(iso) {
 }
 
 const buckets = ['Wind', 'Gas', 'Interconnector', 'Other'];
-const fineBuckets = ['Gas', 'Renewables', 'Biomass', 'Storage', 'Interconnector', 'Other'];
+// All fine-grained buckets the data actually stores per day.
+const fineBuckets = ['Gas', 'Wind', 'Hydro', 'Solar', 'Biomass', 'Storage', 'Interconnector', 'Other'];
+// Buckets shown as their own row in the arithmetic breakdown -- Hydro and
+// Solar are stored separately above, but folded into one "other renewables"
+// row here since each is small next to wind on its own.
+const displayFineBuckets = ['Gas', 'Wind', 'OtherRenewables', 'Biomass', 'Storage', 'Interconnector', 'Other'];
 const FINE_LABELS = {
   Gas: 'gas power stations',
-  Renewables: 'renewables (wind, hydro)',
+  Wind: 'wind farms',
+  OtherRenewables: 'other renewables (hydro, solar)',
   Biomass: 'biomass power stations',
   Storage: 'storage (pumped hydro)',
   Interconnector: 'interconnectors',
-  Other: 'other power stations (nuclear, coal, oil)',
+  Other: 'other power stations (nuclear, oil)',
 };
 // Rough assumed average GB electricity price, used only to turn a balancing
 // cost into a "% of the electricity bill" comparison -- roughly Ofgem's
@@ -537,8 +548,8 @@ function sumRange(days) {
   const volumes = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
   const volumesUp = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
   const volumesDown = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
-  const totalsUpFine = { Gas: 0, Renewables: 0, Storage: 0, Interconnector: 0, Other: 0 };
-  const totalsDownFine = { Gas: 0, Renewables: 0, Storage: 0, Interconnector: 0, Other: 0 };
+  const totalsUpFine = { Gas: 0, Wind: 0, Hydro: 0, Solar: 0, Biomass: 0, Storage: 0, Interconnector: 0, Other: 0 };
+  const totalsDownFine = { Gas: 0, Wind: 0, Hydro: 0, Solar: 0, Biomass: 0, Storage: 0, Interconnector: 0, Other: 0 };
   const bySite = {}, bySiteUp = {}, bySiteDown = {};
   let generationWindMWh = 0, generationGasMWh = 0, generationTotalMWh = 0;
   let turnUpTotal = 0, turnDownTotal = 0;
@@ -605,10 +616,19 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, t
   // balance -- the normal case for wind curtailment bids, which are usually
   // priced below zero. Always show the turn-down component alongside the net
   // figure so a credit isn't just asserted, it's shown where it came from.
-  const entries = fineBuckets
-    .map(b => [b, totalsUpFine[b] || 0, totalsDownFine[b] || 0])
+  // Hydro and solar are tracked as their own keys in the data, but each is
+  // small next to wind, so they're folded into one "other renewables" row
+  // for display rather than getting a line each.
+  const displayUpFine = { ...totalsUpFine, OtherRenewables: (totalsUpFine.Hydro || 0) + (totalsUpFine.Solar || 0) };
+  const displayDownFine = { ...totalsDownFine, OtherRenewables: (totalsDownFine.Hydro || 0) + (totalsDownFine.Solar || 0) };
+  const entries = displayFineBuckets
+    .map(b => [b, displayUpFine[b] || 0, displayDownFine[b] || 0])
     .filter(([, up, down]) => Math.abs(up) > 10000 || Math.abs(down) > 10000);
-  entries.sort((a, b) => Math.abs(b[1] + b[2]) - Math.abs(a[1] + a[2]));
+  entries.sort((a, b) => {
+    if (a[0] === 'Other') return 1;
+    if (b[0] === 'Other') return -1;
+    return Math.abs(b[1] + b[2]) - Math.abs(a[1] + a[2]);
+  });
 
   let anyCredit = false;
   const rowsHTML = entries.map(([b, up, down]) => {
@@ -632,8 +652,9 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, t
   breakdown.innerHTML = `
     ${rowsHTML}
     <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(grandTotal)} total cost to balance the grid</span></div>
+    <div class="arith-total-sub">${billShareText(grandTotal, generationTotalMWh)}</div>
     <button type="button" class="arith-detail-toggle" id="arith-detail-toggle">${breakdownDetailVisible ? 'Hide detail' : 'Show detail'}</button>
-    <div class="arithmetic-sub">${totalSub}${billShareText(grandTotal, generationTotalMWh)}</div>
+    <div class="arithmetic-sub">${totalSub}</div>
     ${anyCredit ? '<div class="arithmetic-sub">A credit works the other way round: for that fuel type, being told to produce less actually made money for the system instead of costing it. This is normal for wind farms, which often agree up front to a below-zero price for cutting their output &mdash; so curtailing them is usually free, or better than free.</div>' : ''}`;
   document.getElementById('arith-detail-toggle').addEventListener('click', () => {
     breakdownDetailVisible = !breakdownDetailVisible;

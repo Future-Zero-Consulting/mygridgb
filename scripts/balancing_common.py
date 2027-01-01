@@ -11,11 +11,13 @@ BMU_URL = 'https://data.elexon.co.uk/bmrs/api/v1/reference/bmunits/all'
 FUELINST_URL = 'https://data.elexon.co.uk/bmrs/api/v1/datasets/FUELINST'
 BUCKETS = ['Wind', 'Gas', 'Interconnector', 'Other']
 
-# Finer split used only for the "paid to turn up/down" arithmetic breakdown —
-# Renewables is wind + hydro only; biomass is combustion-based so it's kept
-# separate rather than folded in as "renewable". Pumped storage gets its own
-# category too.
-FINE_BUCKETS = ['Gas', 'Renewables', 'Biomass', 'Storage', 'Interconnector', 'Other']
+# Finer split used only for the "paid to turn up/down" arithmetic breakdown --
+# Wind gets its own key (it dwarfs every other renewable in the BM, and the
+# headline quotes it on its own), with hydro and solar stored separately too
+# so the frontend can combine them into an "other renewables" line without
+# another backfill. Biomass is combustion-based, so it's kept apart from
+# "renewable" entirely. Pumped storage gets its own category too.
+FINE_BUCKETS = ['Gas', 'Wind', 'Hydro', 'Solar', 'Biomass', 'Storage', 'Interconnector', 'Other']
 
 
 def bucket(raw):
@@ -28,11 +30,18 @@ def bucket(raw):
     return 'Other'
 
 
-def bucket_fine(raw):
+def bucket_fine(raw, is_solar=False):
+    # Elexon's BMU reference list has no distinct fuelType code for solar --
+    # solar farms (e.g. Cleve Hill in Kent) show up as 'OTHER' or None, so
+    # solar has to be detected by BMU name instead (see `solar_ids` below).
+    if is_solar:
+        return 'Solar'
     if raw in ('CCGT', 'OCGT'):
         return 'Gas'
-    if raw in ('WIND', 'NPSHYD'):
-        return 'Renewables'
+    if raw == 'WIND':
+        return 'Wind'
+    if raw == 'NPSHYD':
+        return 'Hydro'
     if raw == 'BIOMASS':
         return 'Biomass'
     if raw == 'PS':
@@ -72,14 +81,21 @@ def fetch_period(date, side, period):
 
 
 def load_bmu_maps():
-    """Returns (fuel_raw, site_group): elexonBmUnit -> fuelType, elexonBmUnit -> site group key."""
+    """Returns (fuel_raw, site_group, solar_ids): elexonBmUnit -> fuelType,
+    elexonBmUnit -> site group key, and the set of elexonBmUnit ids that are
+    solar farms (identified by name, since Elexon gives solar no fuelType of
+    its own)."""
     bmunits = fetch_json(BMU_URL)
     fuel_raw = {u['elexonBmUnit']: u.get('fuelType') for u in bmunits if u.get('elexonBmUnit')}
     site_group = {
         u['elexonBmUnit']: site_key(u['elexonBmUnit'], u.get('nationalGridBmUnit'))
         for u in bmunits if u.get('elexonBmUnit')
     }
-    return fuel_raw, site_group
+    solar_ids = {
+        u['elexonBmUnit'] for u in bmunits
+        if u.get('elexonBmUnit') and 'solar' in (u.get('bmUnitName') or '').lower()
+    }
+    return fuel_raw, site_group, solar_ids
 
 
 def new_accumulators():
@@ -99,12 +115,12 @@ def new_accumulators():
     }
 
 
-def accumulate(acc, row, fuel_raw, site_group):
+def accumulate(acc, row, fuel_raw, site_group, solar_ids=()):
     """Folds one ISPSTACK acceptance row into the running totals in `acc`.
     volume > 0 is a generator turning up (offer); volume < 0 is turning down (bid)."""
     raw = fuel_raw.get(row['id'])
     b = bucket(raw)
-    fb = bucket_fine(raw)
+    fb = bucket_fine(raw, row['id'] in solar_ids)
     cashflow = row['volume'] * row['finalPrice']
     acc['fuel_totals'][b] += cashflow
     acc['fuel_volumes'][b] += row['volume']

@@ -18,7 +18,7 @@ HISTORY_PATH = os.path.join(REPO_ROOT, 'data', 'balancing-costs-history.json')
 MAX_DAYS_KEPT = 400
 
 
-def build_day(date, fuel_raw, site_group):
+def build_day(date, fuel_raw, site_group, solar_ids):
     acc = new_accumulators()
     by_period = []
     for period in range(1, 49):
@@ -26,8 +26,8 @@ def build_day(date, fuel_raw, site_group):
         start_time = None
         for side in ('offer', 'bid'):
             for r in fetch_period(date, side, period):
-                accumulate(acc, r, fuel_raw, site_group)
-                accumulate(period_acc, r, fuel_raw, site_group)
+                accumulate(acc, r, fuel_raw, site_group, solar_ids)
+                accumulate(period_acc, r, fuel_raw, site_group, solar_ids)
                 if start_time is None:
                     start_time = r['startTime']
         if start_time is not None:
@@ -69,9 +69,9 @@ def main():
         print(f'{target_date} already present, skipping')
         return
 
-    fuel_raw, site_group = load_bmu_maps()
+    fuel_raw, site_group, solar_ids = load_bmu_maps()
 
-    day = build_day(target_date, fuel_raw, site_group)
+    day = build_day(target_date, fuel_raw, site_group, solar_ids)
     history['days'].append(day)
     history['days'].sort(key=lambda d: d['date'])
     history['days'] = history['days'][-MAX_DAYS_KEPT:]
