@@ -586,17 +586,16 @@ Does this roughly check out? A sample day or two is enough to sanity-check the m
 
 function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine, generationTotalMWh) {
   const gasPct = Math.round(totals.Gas / grandTotal * 100);
-  const windPct = Math.round(totals.Wind / grandTotal * 100);
   // Wind's net cashflow (bids + offers) occasionally nets to a credit rather than a cost,
   // when accepted turn-down bids happen to clear at prices that favour consumers on balance.
   const windIsCost = totals.Wind > 0;
   const ratio = windIsCost ? (totals.Gas / totals.Wind).toFixed(1) : null;
 
   document.getElementById('headline-text').innerHTML = windIsCost
-    ? `<p>${leadIn}, paying gas power stations to change their output cost <strong>${fmtGBPShort(totals.Gas)}</strong>.</p>` +
-      `<p>That's about <strong>${ratio}&times;</strong> more than the <strong>${fmtGBPShort(totals.Wind)}</strong> paid to turn wind farms down.</p>`
-    : `<p>${leadIn}, paying gas power stations to change their output cost <strong>${fmtGBPShort(totals.Gas)}</strong>.</p>` +
-      `<p>Turning wind farms down didn't add to that bill &mdash; it actually saved <strong>${fmtGBPShort(Math.abs(totals.Wind))}</strong> overall.</p>`;
+    ? `<p>${leadIn}, it cost <strong>${fmtGBPShort(grandTotal)}</strong> to balance the grid.</p>` +
+      `<p>Gas power stations took the biggest share &mdash; <strong>${fmtGBPShort(totals.Gas)}</strong> (${gasPct}% of the total), about <strong>${ratio}&times;</strong> more than the <strong>${fmtGBPShort(totals.Wind)}</strong> paid to turn wind farms down.</p>`
+    : `<p>${leadIn}, it cost <strong>${fmtGBPShort(grandTotal)}</strong> to balance the grid.</p>` +
+      `<p>Gas power stations took the biggest share &mdash; <strong>${fmtGBPShort(totals.Gas)}</strong> (${gasPct}% of the total). Turning wind farms down didn't add to that bill &mdash; it actually saved <strong>${fmtGBPShort(Math.abs(totals.Wind))}</strong> overall.</p>`;
 
   // Net cost per fuel type (turn-up cashflow + turn-down cashflow combined) --
   // simpler and more honest than splitting by direction. A fuel type can net
