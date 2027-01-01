@@ -264,13 +264,13 @@
 
     <div class="chart-section">
       <div class="view-tabs" id="view-tabs">
-        <button type="button" class="view-tab active" data-view="paid">Who gets paid</button>
+        <button type="button" class="view-tab active" data-view="paid">Who got paid</button>
         <button type="button" class="view-tab" data-view="byday">By day</button>
         <button type="button" class="view-tab" data-view="map">Map</button>
       </div>
 
       <div class="view-panel active" id="panel-paid">
-        <p>Same data, split by direction. On the left, the named gas plants and wind farms paid to turn <strong>down</strong> &mdash; mostly wind curtailment. On the right, who gets paid to turn <strong>up</strong> &mdash; overwhelmingly gas.</p>
+        <p>Same data, split by direction. On the left, the named gas plants and wind farms paid to turn <strong>down</strong> &mdash; mostly wind curtailment. On the right, who got paid to turn <strong>up</strong> &mdash; overwhelmingly gas.</p>
         <div class="pay-grid">
           <div class="pay-col">
             <div class="pay-col-head">
@@ -282,7 +282,7 @@
             </div>
             <div style="position:relative; height:320px;">
               <canvas id="turndown-chart" data-share
-                data-share-title="Who gets paid to turn down"
+                data-share-title="Who got paid to turn down"
                 data-share-subtitle="Largest named recipients of GB balancing turn-down payments"
                 data-share-source="Source: Elexon Insights BMRS API"
                 data-share-filename="mygridgb-balancing-turndown"></canvas>
@@ -298,7 +298,7 @@
             </div>
             <div style="position:relative; height:320px;">
               <canvas id="turnup-chart" data-share
-                data-share-title="Who gets paid to turn up"
+                data-share-title="Who got paid to turn up"
                 data-share-subtitle="Largest named recipients of GB balancing turn-up payments"
                 data-share-source="Source: Elexon Insights BMRS API"
                 data-share-filename="mygridgb-balancing-turnup"></canvas>
@@ -381,6 +381,19 @@ function fmtGBP(n, opts = {}) {
   return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0, ...opts }).format(n);
 }
 
+// Rounded, compact form for headline/stat numbers (e.g. £322.3M) -- full-penny
+// precision reads as spurious accuracy and is harder to scan at a glance.
+function fmtGBPShort(n) {
+  if (Math.abs(n) < 100000) return fmtGBP(n);
+  return fmtGBP(n, { notation: 'compact', maximumFractionDigits: 1 });
+}
+
+// Rounds to the nearest 1,000 MWh -- same reasoning as fmtGBPShort.
+function fmtMWh(n) {
+  const rounded = Math.round(n / 1000) * 1000;
+  return `${rounded.toLocaleString()} MWh`;
+}
+
 function fmtDate(iso) {
   const d = new Date(iso + 'T00:00:00Z');
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -455,15 +468,14 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub) {
   const windPct = Math.round(totals.Wind / grandTotal * 100);
   // Wind's net cashflow (bids + offers) occasionally nets to a credit rather than a cost,
   // when accepted turn-down bids happen to clear at prices that favour consumers on balance.
-  // A gas:wind ratio is only meaningful when wind is a net cost.
   const windIsCost = totals.Wind > 0;
   const ratio = windIsCost ? (totals.Gas / totals.Wind).toFixed(1) : null;
 
   document.getElementById('headline-text').innerHTML = windIsCost
-    ? `${leadIn}, balancing the grid around gas plants cost <strong>${fmtGBP(totals.Gas)}</strong> &mdash; ` +
-      `${ratio}&times; more than the <strong>${fmtGBP(totals.Wind)}</strong> paid to curtail wind.`
-    : `${leadIn}, balancing the grid around gas plants cost <strong>${fmtGBP(totals.Gas)}</strong>. ` +
-      `Wind turn-down, netted across all accepted bids and offers, came out as a credit of <strong>${fmtGBP(Math.abs(totals.Wind))}</strong> over this period.`;
+    ? `${leadIn}, paying gas power stations to change their output cost <strong>${fmtGBPShort(totals.Gas)}</strong> &mdash; ` +
+      `about <strong>${ratio}&times;</strong> more than the <strong>${fmtGBPShort(totals.Wind)}</strong> paid to turn wind farms down.`
+    : `${leadIn}, paying gas power stations to change their output cost <strong>${fmtGBPShort(totals.Gas)}</strong>. ` +
+      `Turning wind farms down didn't add to that bill &mdash; it actually saved <strong>${fmtGBPShort(Math.abs(totals.Wind))}</strong> overall.`;
 
   const statsRow = document.getElementById('stats-row');
   const stat = (label, value, sub) => `
@@ -473,10 +485,9 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub) {
       <div class="stat-sub">${sub}</div>
     </div>`;
   statsRow.innerHTML =
-    stat('Total balancing cost', fmtGBP(grandTotal), totalSub) +
-    stat('Gas balancing cost', fmtGBP(totals.Gas), `${gasPct}% of the total &middot; ${Math.round(volumes.Gas).toLocaleString()} MWh turned up`) +
-    stat(windIsCost ? 'Wind curtailment cost' : 'Wind curtailment, net credit', fmtGBP(Math.abs(totals.Wind)), `${Math.abs(windPct)}% of the total &middot; ${Math.abs(Math.round(volumes.Wind)).toLocaleString()} MWh curtailed`) +
-    stat('Gas : wind cost ratio', windIsCost ? ratio + ' : 1' : 'n/a', windIsCost ? 'gas balancing cost per £1 of wind curtailment' : 'wind netted a credit this period, so no ratio applies');
+    stat('Total cost to balance the grid', fmtGBPShort(grandTotal), totalSub) +
+    stat('Cost from gas power stations', fmtGBPShort(totals.Gas), `${gasPct}% of the total &middot; ${fmtMWh(volumes.Gas)} of extra gas power used`) +
+    stat(windIsCost ? 'Cost from turning wind down' : 'Saving from turning wind down', fmtGBPShort(Math.abs(totals.Wind)), `${Math.abs(windPct)}% of the total &middot; ${fmtMWh(Math.abs(volumes.Wind))} of wind power turned off`);
 }
 
 function updateBarChart(labels, datasets, maxTicksLimit) {
@@ -778,8 +789,8 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
       <div class="stat-sub">${sub}</div>
     </div>`;
   statsRow.insertAdjacentHTML('beforeend',
-    stat('Wind curtailed, share of output', curtailedSharePct != null ? `${curtailedSharePct}%` : 'n/a', curtailedSharePct != null ? `${Math.round(windDownMWh).toLocaleString()} of ${Math.round(generationWindMWh).toLocaleString()} MWh total wind generation` : 'generation data unavailable') +
-    stat('Est. cost if gas backfilled that wind', counterfactualCost != null ? fmtGBP(counterfactualCost) : 'n/a', counterfactualCost != null ? `${Math.round(windDownMWh).toLocaleString()} MWh curtailed &times; ${fmtGBP(avgGasUpPrice)}/MWh avg gas turn-up price &mdash; a simplified estimate, not a precise counterfactual` : 'no gas turn-up this period'));
+    stat('Share of wind power turned off', curtailedSharePct != null ? `${curtailedSharePct}%` : 'n/a', curtailedSharePct != null ? `${fmtMWh(windDownMWh)} out of ${fmtMWh(generationWindMWh)} of wind power generated` : 'generation data unavailable') +
+    stat('Possible saving with a bigger grid', counterfactualCost != null ? fmtGBPShort(counterfactualCost) : 'n/a', counterfactualCost != null ? `Rough estimate of what gas plants charged to cover for that turned-off wind power &mdash; a simplified figure, not a precise prediction` : 'no gas turn-up this period'));
 }
 
 function renderPayPanels(bySiteUp, bySiteDown) {
@@ -788,8 +799,8 @@ function renderPayPanels(bySiteUp, bySiteDown) {
 
   const downTotal = Object.values(bySiteDown).reduce((s, v) => s + Math.abs(v), 0);
   const upTotal = Object.values(bySiteUp).reduce((s, v) => s + Math.abs(v), 0);
-  document.getElementById('turndown-total').textContent = fmtGBP(downTotal);
-  document.getElementById('turnup-total').textContent = fmtGBP(upTotal);
+  document.getElementById('turndown-total').textContent = fmtGBPShort(downTotal);
+  document.getElementById('turnup-total').textContent = fmtGBPShort(upTotal);
 
   const maxVal = Math.max(1, ...downItems.map(s => s.cost), ...upItems.map(s => s.cost));
   updatePayChart('turndown-chart', 'turndown', downItems, maxVal);
