@@ -1,11 +1,14 @@
 """Shared helpers for the Balancing Costs data pipeline (history + today snapshots)."""
+import collections
+import datetime
 import json
 import re
+import subprocess
 import sys
-import urllib.request
 
 BASE = 'https://data.elexon.co.uk/bmrs/api/v1/balancing/settlement/stack/all'
 BMU_URL = 'https://data.elexon.co.uk/bmrs/api/v1/reference/bmunits/all'
+FUELINST_URL = 'https://data.elexon.co.uk/bmrs/api/v1/datasets/FUELINST'
 BUCKETS = ['Wind', 'Gas', 'Interconnector', 'Other']
 
 
@@ -29,8 +32,14 @@ def site_key(elexon_id, ngc_id):
 
 
 def fetch_json(url):
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        return json.load(resp)
+    """Fetch via curl (system CA store) rather than urllib, which hits
+    CERTIFICATE_VERIFY_FAILED on some local Python installs but works fine
+    in GitHub Actions; curl works consistently in both places."""
+    result = subprocess.run(
+        ['curl', '-s', '--fail', '--max-time', '30', url],
+        capture_output=True, text=True, check=True,
+    )
+    return json.loads(result.stdout)
 
 
 def fetch_period(date, side, period):
@@ -60,6 +69,8 @@ def new_accumulators():
         'fuel_up': {b: 0.0 for b in BUCKETS},
         'fuel_down': {b: 0.0 for b in BUCKETS},
         'fuel_volumes': {b: 0.0 for b in BUCKETS},
+        'fuel_volumes_up': {b: 0.0 for b in BUCKETS},
+        'fuel_volumes_down': {b: 0.0 for b in BUCKETS},
         'site_total': {},
         'site_up': {},
         'site_down': {},
@@ -75,8 +86,10 @@ def accumulate(acc, row, fuel_raw, site_group):
     acc['fuel_volumes'][b] += row['volume']
     if row['volume'] > 0:
         acc['fuel_up'][b] += cashflow
+        acc['fuel_volumes_up'][b] += row['volume']
     elif row['volume'] < 0:
         acc['fuel_down'][b] += cashflow
+        acc['fuel_volumes_down'][b] += row['volume']
     if b in ('Gas', 'Wind'):
         key = site_group.get(row['id']) or row['id']
         acc['site_total'][key] = acc['site_total'].get(key, 0.0) + cashflow
@@ -92,3 +105,45 @@ def finalize_site_dict(d, threshold=1000):
 
 def finalize_bucket_dict(d):
     return {b: round(d.get(b, 0.0)) for b in BUCKETS}
+
+
+def fetch_generation_by_period(date):
+    """Returns {period: {'Wind': mwh, 'Gas': mwh}} for every settlement period
+    with data on `date`, from Elexon's FUELINST dataset (5-minute
+    instantaneous national generation by fuel type, in MW). Average MW per
+    settlement period x 0.5h = MWh for that period. Approximation, not
+    settlement-grade metered data, but fine for an order-of-magnitude
+    energy comparison."""
+    day_start = f'{date}T00:00:00Z'
+    next_day = (datetime.date.fromisoformat(date) + datetime.timedelta(days=1)).isoformat()
+    day_end = f'{next_day}T00:10:00Z'
+    url = f'{FUELINST_URL}?publishDateTimeFrom={day_start}&publishDateTimeTo={day_end}'
+    try:
+        rows = fetch_json(url).get('data', [])
+    except Exception as e:
+        print(f'warning: failed FUELINST fetch for {date}: {e}', file=sys.stderr)
+        return {}
+
+    readings = collections.defaultdict(list)  # (period, fuelType) -> [MW, ...]
+    for r in rows:
+        if r.get('settlementDate') != date:
+            continue
+        readings[(r['settlementPeriod'], r['fuelType'])].append(r['generation'])
+
+    by_period = collections.defaultdict(lambda: {'Wind': 0.0, 'Gas': 0.0})
+    for (period, fuel), values in readings.items():
+        period_mwh = (sum(values) / len(values)) * 0.5
+        if fuel == 'WIND':
+            by_period[period]['Wind'] += period_mwh
+        elif fuel in ('CCGT', 'OCGT'):
+            by_period[period]['Gas'] += period_mwh
+
+    return dict(by_period)
+
+
+def fetch_generation_mwh(date):
+    """Total GB generation (MWh) for Wind and Gas across all of `date`."""
+    by_period = fetch_generation_by_period(date)
+    wind_mwh = sum(p['Wind'] for p in by_period.values())
+    gas_mwh = sum(p['Gas'] for p in by_period.values())
+    return wind_mwh, gas_mwh

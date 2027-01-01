@@ -10,7 +10,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from balancing_common import (
     fetch_period, load_bmu_maps, new_accumulators, accumulate,
-    finalize_site_dict, finalize_bucket_dict,
+    finalize_site_dict, finalize_bucket_dict, fetch_generation_mwh,
 )
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,16 +25,22 @@ def build_day(date, fuel_raw, site_group):
             for r in fetch_period(date, side, period):
                 accumulate(acc, r, fuel_raw, site_group)
 
+    wind_mwh, gas_mwh = fetch_generation_mwh(date)
+
     return {
         'date': date,
         'totals': finalize_bucket_dict(acc['fuel_totals']),
         'totalsUp': finalize_bucket_dict(acc['fuel_up']),
         'totalsDown': finalize_bucket_dict(acc['fuel_down']),
         'volumes': finalize_bucket_dict(acc['fuel_volumes']),
+        'volumesUp': finalize_bucket_dict(acc['fuel_volumes_up']),
+        'volumesDown': finalize_bucket_dict(acc['fuel_volumes_down']),
         'grandTotal': round(sum(acc['fuel_totals'].values())),
         'bySite': finalize_site_dict(acc['site_total']),
         'bySiteUp': finalize_site_dict(acc['site_up']),
         'bySiteDown': finalize_site_dict(acc['site_down']),
+        'generationWindMWh': round(wind_mwh),
+        'generationGasMWh': round(gas_mwh),
     }
 
 

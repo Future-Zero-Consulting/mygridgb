@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from balancing_common import (
     fetch_period, load_bmu_maps, new_accumulators, accumulate,
-    finalize_site_dict, finalize_bucket_dict,
+    finalize_site_dict, finalize_bucket_dict, fetch_generation_by_period,
 )
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -77,6 +77,16 @@ def main():
         by_period.append({'date': date, 'period': period, 'startTime': start_time,
                            **finalize_bucket_dict(period_acc['fuel_totals'])})
 
+    # Generation (MWh) for the same window, for the energy-volume comparison.
+    wind_mwh, gas_mwh = 0.0, 0.0
+    for date in {yesterday.isoformat(), today.isoformat()}:
+        gen_by_period = fetch_generation_by_period(date)
+        for p, rows in (yesterday_periods.items() if date == yesterday.isoformat() else today_periods.items()):
+            if not rows or p not in gen_by_period:
+                continue
+            wind_mwh += gen_by_period[p]['Wind']
+            gas_mwh += gen_by_period[p]['Gas']
+
     out = {
         'generated': now.isoformat(),
         'windowStart': by_period[0]['startTime'] if by_period else None,
@@ -87,11 +97,15 @@ def main():
         'totalsUp': finalize_bucket_dict(acc['fuel_up']),
         'totalsDown': finalize_bucket_dict(acc['fuel_down']),
         'volumes': finalize_bucket_dict(acc['fuel_volumes']),
+        'volumesUp': finalize_bucket_dict(acc['fuel_volumes_up']),
+        'volumesDown': finalize_bucket_dict(acc['fuel_volumes_down']),
         'grandTotal': round(sum(acc['fuel_totals'].values())),
         'byPeriod': by_period,
         'bySite': finalize_site_dict(acc['site_total']),
         'bySiteUp': finalize_site_dict(acc['site_up']),
         'bySiteDown': finalize_site_dict(acc['site_down']),
+        'generationWindMWh': round(wind_mwh),
+        'generationGasMWh': round(gas_mwh),
     }
 
     with open(OUT_PATH, 'w') as f:

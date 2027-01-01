@@ -78,6 +78,23 @@
       .map-inset { width: 92px; padding: 5px 5px 1px; top: 8px; right: 8px; }
       .map-inset-chart { height: 80px; }
     }
+    .zone-back-btn {
+      display: none;
+      position: absolute;
+      top: 68px;
+      left: 14px;
+      z-index: 1000;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+    }
     .map-legend {
       display: flex;
       gap: 20px;
@@ -259,6 +276,13 @@
       <p class="data-note">Shows the largest named contributors only (same site list as the map below) &mdash; totals above each chart cover just those identified sites, not every accepted bid or offer.</p>
     </div>
 
+    <div class="chart-section">
+      <h2>Similar energy, very different price</h2>
+      <p id="energy-lead-text"></p>
+      <div class="gas-stats" id="energy-stats-row"></div>
+      <p class="data-note" id="energy-note"></p>
+    </div>
+
     <div class="verify-box">
       <div class="verify-head">🤖 <strong>Don't take our word for it.</strong> Paste this into Claude, ChatGPT or any AI agent that can fetch web data, and it'll independently check the numbers above against Elexon's public API.</div>
       <textarea id="verify-prompt" class="verify-textarea" readonly rows="7"></textarea>
@@ -279,9 +303,10 @@
 
     <div class="chart-section">
       <h2>Where the money went</h2>
-      <p>The individual gas plants and wind farms behind the largest balancing costs over the selected period, and how that cost splits by fuel type overall. Marker area on the map is proportional to cost &mdash; these are the largest contributors identified by name, not every accepted bid or offer, so smaller sites are omitted for clarity.</p>
+      <p>Grid regions shaded by balancing cost &mdash; solid regions are the 14 real GB electricity distribution (DNO) licence areas from NESO's own GIS boundaries; dashed regions are approximate offshore sea areas (not an official zone standard, since offshore wind has none) grouping wind farms by the nearest stretch of coast. Click a region to see the individual gas plants and wind farms behind its cost.</p>
       <div class="map-wrap">
         <div id="site-map"></div>
+        <button type="button" class="zone-back-btn" id="zone-back-btn">&larr; All zones</button>
         <div class="map-inset">
           <div class="map-inset-chart">
             <canvas id="share-chart"></canvas>
@@ -317,6 +342,7 @@ const themeColor = name => getComputedStyle(document.documentElement).getPropert
 const HISTORY_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-history.json';
 const SITES_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-sites.json';
 const TODAY_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-today.json';
+const ZONES_URL = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-zones.geojson';
 
 const COLORS = {
   Wind: '#0d9e6e',
@@ -342,6 +368,11 @@ let todayData = null;
 let map = null;
 let mapMarkers = [];
 let currentRangeDays = 30;
+let zoneLayer = null;
+let activeZoneId = null;
+let lastMatchedSites = [];
+let lastZoneCosts = {};
+let maxZoneCost = 1;
 
 function sumDict(target, source) {
   for (const [key, cost] of Object.entries(source || {})) {
@@ -352,18 +383,25 @@ function sumDict(target, source) {
 function sumRange(days) {
   const totals = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
   const volumes = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
+  const volumesUp = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
+  const volumesDown = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
   const bySite = {}, bySiteUp = {}, bySiteDown = {};
+  let generationWindMWh = 0, generationGasMWh = 0;
   for (const d of days) {
     for (const b of buckets) {
       totals[b] += d.totals[b] || 0;
       volumes[b] += d.volumes[b] || 0;
+      volumesUp[b] += (d.volumesUp && d.volumesUp[b]) || 0;
+      volumesDown[b] += (d.volumesDown && d.volumesDown[b]) || 0;
     }
+    generationWindMWh += d.generationWindMWh || 0;
+    generationGasMWh += d.generationGasMWh || 0;
     sumDict(bySite, d.bySite);
     sumDict(bySiteUp, d.bySiteUp);
     sumDict(bySiteDown, d.bySiteDown);
   }
   const grandTotal = buckets.reduce((s, b) => s + totals[b], 0);
-  return { totals, volumes, grandTotal, bySite, bySiteUp, bySiteDown };
+  return { totals, volumes, volumesUp, volumesDown, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh };
 }
 
 function updateVerifyPrompt(fromDate, toDate, totals) {
@@ -498,7 +536,7 @@ function render(rangeDays) {
 
   const allDays = historyData.days;
   const days = rangeDays > 0 ? allDays.slice(-rangeDays) : allDays;
-  const { totals, volumes, grandTotal, bySite, bySiteUp, bySiteDown } = sumRange(days);
+  const { totals, volumes, volumesUp, volumesDown, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh } = sumRange(days);
 
   const startLabel = fmtDate(days[0].date);
   const endLabel = fmtDate(days[days.length - 1].date);
@@ -522,6 +560,7 @@ function render(rangeDays) {
   updateDonut(totals, grandTotal);
   renderMap(bySite);
   renderPayPanels(bySiteUp, bySiteDown);
+  renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh);
 }
 
 function renderToday() {
@@ -530,7 +569,7 @@ function renderToday() {
   document.getElementById('period-chart-title').textContent = 'Balancing cost over the last 24 hours, by settlement period';
   document.getElementById('period-chart-desc').textContent = "Every Balancing Mechanism bid and offer NESO has accepted in the trailing 24 hours, settlement period by settlement period, grouped by fuel type. Updates roughly every 30 minutes as new periods settle.";
 
-  const { totals, volumes, grandTotal, byPeriod, bySite, bySiteUp, bySiteDown, windowStart, windowEnd, generated } = todayData;
+  const { totals, volumes, volumesUp, volumesDown, grandTotal, byPeriod, bySite, bySiteUp, bySiteDown, windowStart, windowEnd, generated, generationWindMWh, generationGasMWh } = todayData;
   const generatedTime = new Date(generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   const fmtDT = iso => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   document.getElementById('demo-date-label').textContent = `Rolling 24 hours: ${fmtDT(windowStart)} \u2013 ${fmtDT(windowEnd)} (updated ${generatedTime} UK time)`;
@@ -552,17 +591,19 @@ function renderToday() {
   updateDonut(totals, grandTotal);
   renderMap(bySite);
   renderPayPanels(bySiteUp, bySiteDown);
+  renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh);
 }
 
-function renderMap(bySite) {
-  if (!siteLookup) return;
-  mapMarkers.forEach(m => map.removeLayer(m));
-  mapMarkers = [];
-
-  const matched = Object.entries(bySite)
+function matchedSites(bySite) {
+  if (!siteLookup) return [];
+  return Object.entries(bySite)
     .map(([party, cost]) => ({ cost, ...siteLookup[party] }))
     .filter(s => s && s.lat != null);
+}
 
+function drawSiteMarkers(matched) {
+  mapMarkers.forEach(m => map.removeLayer(m));
+  mapMarkers = [];
   if (!matched.length) return;
   const maxCost = Math.max(...matched.map(s => Math.abs(s.cost)));
   matched.forEach(s => {
@@ -578,6 +619,65 @@ function renderMap(bySite) {
       .bindPopup(`<strong>${s.name}</strong><br>${s.type === 'Wind' ? 'Curtailment cost' : 'Balancing cost'}: ${fmtGBP(s.cost)}`);
     mapMarkers.push(marker);
   });
+}
+
+function zoneCosts(matched) {
+  const byZone = {};
+  matched.forEach(s => {
+    if (!s.zone) return;
+    byZone[s.zone] = (byZone[s.zone] || 0) + Math.abs(s.cost);
+  });
+  return byZone;
+}
+
+function showZoneOverview() {
+  activeZoneId = null;
+  drawSiteMarkers([]);
+  document.getElementById('zone-back-btn').style.display = 'none';
+  if (zoneLayer) {
+    zoneLayer.setStyle(zoneStyle);
+    zoneLayer.addTo(map);
+  }
+  map.setView([54.8, -3.0], 5.4);
+}
+
+function showZoneDetail(zoneId, matched) {
+  activeZoneId = zoneId;
+  const inZone = matched.filter(s => s.zone === zoneId);
+  drawSiteMarkers(inZone);
+  document.getElementById('zone-back-btn').style.display = 'block';
+  if (zoneLayer) map.removeLayer(zoneLayer);
+  if (inZone.length) {
+    const bounds = L.latLngBounds(inZone.map(s => [s.lat, s.lon]));
+    map.fitBounds(bounds.pad(0.4));
+  }
+}
+
+function zoneStyle(feature) {
+  const cost = lastZoneCosts[feature.properties.zoneId] || 0;
+  const intensity = maxZoneCost > 0 ? Math.sqrt(cost / maxZoneCost) : 0;
+  const isOffshore = feature.properties.kind === 'offshore';
+  return {
+    fillColor: isOffshore ? '#0d9e6e' : '#6b7280',
+    fillOpacity: cost > 0 ? 0.15 + intensity * 0.55 : 0.05,
+    color: themeColor('--border'),
+    weight: 1,
+    dashArray: isOffshore ? '4,3' : null,
+  };
+}
+
+function renderMap(bySite) {
+  if (!siteLookup) return;
+  const matched = matchedSites(bySite);
+  lastMatchedSites = matched;
+  lastZoneCosts = zoneCosts(matched);
+  maxZoneCost = Math.max(1, ...Object.values(lastZoneCosts));
+
+  if (activeZoneId) {
+    showZoneDetail(activeZoneId, matched);
+  } else {
+    showZoneOverview();
+  }
 }
 
 function matchAndRankSites(bySiteDir, maxItems) {
@@ -625,6 +725,40 @@ function updatePayChart(canvasId, chartKey, items) {
   }
 }
 
+function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh) {
+  const gasUpMWh = volumesUp.Gas || 0;
+  const windDownMWh = Math.abs(volumesDown.Wind || 0);
+  const closerPct = gasUpMWh === 0 ? 0 : Math.round((1 - Math.abs(gasUpMWh - windDownMWh) / Math.max(gasUpMWh, windDownMWh)) * 100);
+
+  const curtailedSharePct = generationWindMWh > 0 ? Math.round((windDownMWh / generationWindMWh) * 100) : null;
+
+  const avgGasUpPrice = gasUpMWh > 0 ? totals.Gas / gasUpMWh : null;
+  const counterfactualCost = avgGasUpPrice != null ? windDownMWh * avgGasUpPrice : null;
+
+  document.getElementById('energy-lead-text').innerHTML =
+    `The gas turned up and the wind turned down aren't wildly different in scale &mdash; it's the price per unit of energy that diverges. ` +
+    `<strong>${Math.round(gasUpMWh).toLocaleString()} MWh</strong> of gas generation was turned up, against <strong>${Math.round(windDownMWh).toLocaleString()} MWh</strong> of wind turned down` +
+    (curtailedSharePct != null ? ` (about ${curtailedSharePct}% of all GB wind generation over this period).` : '.');
+
+  const statsRow = document.getElementById('energy-stats-row');
+  const stat = (label, value, sub) => `
+    <div class="stat-card highlight">
+      <div class="stat-label">${label}</div>
+      <div class="stat-val">${value}</div>
+      <div class="stat-sub">${sub}</div>
+    </div>`;
+  statsRow.innerHTML =
+    stat('Gas turned up', `${Math.round(gasUpMWh).toLocaleString()} MWh`, 'energy from gas plants ramped up by the Balancing Mechanism') +
+    stat('Wind turned down', `${Math.round(windDownMWh).toLocaleString()} MWh`, 'energy from wind farms curtailed by the Balancing Mechanism') +
+    stat('Wind curtailed as share of wind output', curtailedSharePct != null ? `${curtailedSharePct}%` : 'n/a', curtailedSharePct != null ? `out of ${Math.round(generationWindMWh).toLocaleString()} MWh total GB wind generation` : 'generation data unavailable') +
+    stat('Est. cost of gas backfilling curtailed wind', counterfactualCost != null ? fmtGBP(counterfactualCost) : 'n/a', counterfactualCost != null ? `${Math.round(windDownMWh).toLocaleString()} MWh &times; ${fmtGBP(avgGasUpPrice)}/MWh average gas turn-up price` : 'no gas turn-up this period');
+
+  document.getElementById('energy-note').innerHTML =
+    `<strong>How to read the cost estimate:</strong> when wind is curtailed, gas plants are typically turned up to replace that lost output. ` +
+    `This estimate assumes the curtailed wind MWh was replaced 1:1 by gas, at the average price GB paid to turn gas up over this period &mdash; ` +
+    `a simplified figure for what enough grid capacity (transmission and interconnection) to actually deliver that wind might have saved, not a precise counterfactual.`;
+}
+
 function renderPayPanels(bySiteUp, bySiteDown) {
   const downItems = matchAndRankSites(bySiteDown, 8);
   const upItems = matchAndRankSites(bySiteUp, 8);
@@ -664,6 +798,30 @@ function renderPayPanels(bySiteUp, bySiteDown) {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     maxZoom: 10,
   }).addTo(map);
+
+  try {
+    const zonesResp = await fetch(ZONES_URL);
+    if (zonesResp.ok) {
+      const zonesGeoJSON = await zonesResp.json();
+      zoneLayer = L.geoJSON(zonesGeoJSON, {
+        style: zoneStyle,
+        onEachFeature: (feature, layer) => {
+          const zoneId = feature.properties.zoneId;
+          layer.bindTooltip(() => {
+            const cost = lastZoneCosts[zoneId];
+            return cost ? `${feature.properties.name}: ${fmtGBP(cost)}` : feature.properties.name;
+          }, { sticky: true });
+          layer.on('click', () => showZoneDetail(zoneId, lastMatchedSites));
+          layer.on('mouseover', () => layer.setStyle({ weight: 2 }));
+          layer.on('mouseout', () => layer.setStyle({ weight: 1 }));
+        },
+      });
+    }
+  } catch (e) {
+    console.error('Zone boundaries load error:', e);
+  }
+
+  document.getElementById('zone-back-btn').addEventListener('click', showZoneOverview);
 
   const todayBtn = document.getElementById('today-btn');
   if (todayData && todayData.byPeriod && todayData.byPeriod.length) {
@@ -716,6 +874,7 @@ document.addEventListener('themechange', () => {
     charts[key].options.scales.y.ticks.color = text;
     charts[key].update();
   });
+  if (zoneLayer) zoneLayer.setStyle(zoneStyle);
 });
 </script>
 </body>
