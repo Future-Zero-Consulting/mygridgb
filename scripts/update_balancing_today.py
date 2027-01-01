@@ -6,13 +6,15 @@ data/balancing-costs-today.json. Run every 30 minutes by
 not appended to history — the nightly history job finalises each full day.
 """
 import json
-import collections
 import datetime
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from balancing_common import BUCKETS, bucket, fetch_period, load_bmu_maps
+from balancing_common import (
+    fetch_period, load_bmu_maps, new_accumulators, accumulate,
+    finalize_site_dict, finalize_bucket_dict,
+)
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_PATH = os.path.join(REPO_ROOT, 'data', 'balancing-costs-today.json')
@@ -61,30 +63,19 @@ def main():
     # treating them as real zero-cost periods.
     combined = [(d, p, rows) for d, p, rows in combined if rows]
 
-    fuel_totals = collections.defaultdict(float)
-    fuel_volumes = collections.defaultdict(float)
-    site_cost = collections.defaultdict(float)
+    acc = new_accumulators()
     by_period = []
 
     for date, period, rows in combined:
-        period_totals = collections.defaultdict(float)
+        period_acc = new_accumulators()
         start_time = None
         for r in rows:
-            raw_fuel = fuel_raw.get(r['id'])
-            b = bucket(raw_fuel)
-            cashflow = r['volume'] * r['finalPrice']
-            fuel_totals[b] += cashflow
-            fuel_volumes[b] += r['volume']
-            period_totals[b] += cashflow
-            if b in ('Gas', 'Wind'):
-                key = site_group.get(r['id']) or r['id']
-                site_cost[key] += cashflow
+            accumulate(acc, r, fuel_raw, site_group)
+            accumulate(period_acc, r, fuel_raw, site_group)
             if start_time is None:
                 start_time = r['startTime']
         by_period.append({'date': date, 'period': period, 'startTime': start_time,
-                           **{b: round(period_totals.get(b, 0.0)) for b in BUCKETS}})
-
-    site_cost = {k: round(v) for k, v in site_cost.items() if abs(v) > 1000}
+                           **finalize_bucket_dict(period_acc['fuel_totals'])})
 
     out = {
         'generated': now.isoformat(),
@@ -92,11 +83,15 @@ def main():
         'windowEnd': by_period[-1]['startTime'] if by_period else None,
         'periodsCovered': len(combined),
         'source': 'Elexon Insights BMRS API — balancing/settlement/stack (ISPSTACK), rolling trailing 24 hours',
-        'totals': {b: round(fuel_totals.get(b, 0.0)) for b in BUCKETS},
-        'volumes': {b: round(fuel_volumes.get(b, 0.0)) for b in BUCKETS},
-        'grandTotal': round(sum(fuel_totals.values())),
+        'totals': finalize_bucket_dict(acc['fuel_totals']),
+        'totalsUp': finalize_bucket_dict(acc['fuel_up']),
+        'totalsDown': finalize_bucket_dict(acc['fuel_down']),
+        'volumes': finalize_bucket_dict(acc['fuel_volumes']),
+        'grandTotal': round(sum(acc['fuel_totals'].values())),
         'byPeriod': by_period,
-        'bySite': site_cost,
+        'bySite': finalize_site_dict(acc['site_total']),
+        'bySiteUp': finalize_site_dict(acc['site_up']),
+        'bySiteDown': finalize_site_dict(acc['site_down']),
     }
 
     with open(OUT_PATH, 'w') as f:

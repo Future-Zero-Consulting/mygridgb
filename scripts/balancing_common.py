@@ -51,3 +51,44 @@ def load_bmu_maps():
         for u in bmunits if u.get('elexonBmUnit')
     }
     return fuel_raw, site_group
+
+
+def new_accumulators():
+    """Fresh set of running totals for a day (or rolling window)."""
+    return {
+        'fuel_totals': {b: 0.0 for b in BUCKETS},
+        'fuel_up': {b: 0.0 for b in BUCKETS},
+        'fuel_down': {b: 0.0 for b in BUCKETS},
+        'fuel_volumes': {b: 0.0 for b in BUCKETS},
+        'site_total': {},
+        'site_up': {},
+        'site_down': {},
+    }
+
+
+def accumulate(acc, row, fuel_raw, site_group):
+    """Folds one ISPSTACK acceptance row into the running totals in `acc`.
+    volume > 0 is a generator turning up (offer); volume < 0 is turning down (bid)."""
+    b = bucket(fuel_raw.get(row['id']))
+    cashflow = row['volume'] * row['finalPrice']
+    acc['fuel_totals'][b] += cashflow
+    acc['fuel_volumes'][b] += row['volume']
+    if row['volume'] > 0:
+        acc['fuel_up'][b] += cashflow
+    elif row['volume'] < 0:
+        acc['fuel_down'][b] += cashflow
+    if b in ('Gas', 'Wind'):
+        key = site_group.get(row['id']) or row['id']
+        acc['site_total'][key] = acc['site_total'].get(key, 0.0) + cashflow
+        if row['volume'] > 0:
+            acc['site_up'][key] = acc['site_up'].get(key, 0.0) + cashflow
+        elif row['volume'] < 0:
+            acc['site_down'][key] = acc['site_down'].get(key, 0.0) + cashflow
+
+
+def finalize_site_dict(d, threshold=1000):
+    return {k: round(v) for k, v in d.items() if abs(v) > threshold}
+
+
+def finalize_bucket_dict(d):
+    return {b: round(d.get(b, 0.0)) for b in BUCKETS}
