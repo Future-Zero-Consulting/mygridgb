@@ -111,8 +111,9 @@
     }
     .arith-row.total {
       border-top: 2px solid var(--text);
+      border-bottom: 2px solid var(--text);
       margin-top: 6px;
-      padding-top: 12px;
+      padding: 12px 0;
       font-weight: 700;
       font-size: 19px;
     }
@@ -141,7 +142,7 @@
       background: none;
       border: none;
       padding: 0;
-      margin: -4px 0 8px;
+      margin: 10px 0 8px;
       color: var(--brand);
       font-size: 13px;
       font-weight: 600;
@@ -468,10 +469,11 @@ function fmtDate(iso) {
 }
 
 const buckets = ['Wind', 'Gas', 'Interconnector', 'Other'];
-const fineBuckets = ['Gas', 'Renewables', 'Storage', 'Interconnector', 'Other'];
+const fineBuckets = ['Gas', 'Renewables', 'Biomass', 'Storage', 'Interconnector', 'Other'];
 const FINE_LABELS = {
   Gas: 'gas power stations',
-  Renewables: 'renewables (wind, biomass, hydro)',
+  Renewables: 'renewables (wind, hydro)',
+  Biomass: 'biomass power stations',
   Storage: 'storage (pumped hydro)',
   Interconnector: 'interconnectors',
   Other: 'other power stations (nuclear, coal, oil)',
@@ -629,8 +631,8 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, t
   breakdown.classList.toggle('show-detail', breakdownDetailVisible);
   breakdown.innerHTML = `
     ${rowsHTML}
-    <button type="button" class="arith-detail-toggle" id="arith-detail-toggle">${breakdownDetailVisible ? 'Hide detail' : 'Show detail'}</button>
     <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(grandTotal)} total cost to balance the grid</span></div>
+    <button type="button" class="arith-detail-toggle" id="arith-detail-toggle">${breakdownDetailVisible ? 'Hide detail' : 'Show detail'}</button>
     <div class="arithmetic-sub">${totalSub}${billShareText(grandTotal, generationTotalMWh)}</div>
     ${anyCredit ? '<div class="arithmetic-sub">A credit works the other way round: for that fuel type, being told to produce less actually made money for the system instead of costing it. This is normal for wind farms, which often agree up front to a below-zero price for cutting their output &mdash; so curtailing them is usually free, or better than free.</div>' : ''}`;
   document.getElementById('arith-detail-toggle').addEventListener('click', () => {
