@@ -12,9 +12,10 @@ FUELINST_URL = 'https://data.elexon.co.uk/bmrs/api/v1/datasets/FUELINST'
 BUCKETS = ['Wind', 'Gas', 'Interconnector', 'Other']
 
 # Finer split used only for the "paid to turn up/down" arithmetic breakdown —
-# folds Wind into Renewables alongside biomass/hydro, and carves out pumped
-# storage as its own category.
-FINE_BUCKETS = ['Gas', 'Renewables', 'Storage', 'Interconnector', 'Other']
+# Renewables is wind + hydro only; biomass is combustion-based so it's kept
+# separate rather than folded in as "renewable". Pumped storage gets its own
+# category too.
+FINE_BUCKETS = ['Gas', 'Renewables', 'Biomass', 'Storage', 'Interconnector', 'Other']
 
 
 def bucket(raw):
@@ -30,8 +31,10 @@ def bucket(raw):
 def bucket_fine(raw):
     if raw in ('CCGT', 'OCGT'):
         return 'Gas'
-    if raw in ('WIND', 'BIOMASS', 'NPSHYD'):
+    if raw in ('WIND', 'NPSHYD'):
         return 'Renewables'
+    if raw == 'BIOMASS':
+        return 'Biomass'
     if raw == 'PS':
         return 'Storage'
     if raw and raw.startswith('INT'):
