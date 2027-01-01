@@ -11,12 +11,29 @@ BMU_URL = 'https://data.elexon.co.uk/bmrs/api/v1/reference/bmunits/all'
 FUELINST_URL = 'https://data.elexon.co.uk/bmrs/api/v1/datasets/FUELINST'
 BUCKETS = ['Wind', 'Gas', 'Interconnector', 'Other']
 
+# Finer split used only for the "paid to turn up/down" arithmetic breakdown —
+# folds Wind into Renewables alongside biomass/hydro, and carves out pumped
+# storage as its own category.
+FINE_BUCKETS = ['Gas', 'Renewables', 'Storage', 'Interconnector', 'Other']
+
 
 def bucket(raw):
     if raw == 'WIND':
         return 'Wind'
     if raw in ('CCGT', 'OCGT'):
         return 'Gas'
+    if raw and raw.startswith('INT'):
+        return 'Interconnector'
+    return 'Other'
+
+
+def bucket_fine(raw):
+    if raw in ('CCGT', 'OCGT'):
+        return 'Gas'
+    if raw in ('WIND', 'BIOMASS', 'NPSHYD'):
+        return 'Renewables'
+    if raw == 'PS':
+        return 'Storage'
     if raw and raw.startswith('INT'):
         return 'Interconnector'
     return 'Other'
@@ -71,6 +88,8 @@ def new_accumulators():
         'fuel_volumes': {b: 0.0 for b in BUCKETS},
         'fuel_volumes_up': {b: 0.0 for b in BUCKETS},
         'fuel_volumes_down': {b: 0.0 for b in BUCKETS},
+        'fine_up': {b: 0.0 for b in FINE_BUCKETS},
+        'fine_down': {b: 0.0 for b in FINE_BUCKETS},
         'site_total': {},
         'site_up': {},
         'site_down': {},
@@ -80,16 +99,20 @@ def new_accumulators():
 def accumulate(acc, row, fuel_raw, site_group):
     """Folds one ISPSTACK acceptance row into the running totals in `acc`.
     volume > 0 is a generator turning up (offer); volume < 0 is turning down (bid)."""
-    b = bucket(fuel_raw.get(row['id']))
+    raw = fuel_raw.get(row['id'])
+    b = bucket(raw)
+    fb = bucket_fine(raw)
     cashflow = row['volume'] * row['finalPrice']
     acc['fuel_totals'][b] += cashflow
     acc['fuel_volumes'][b] += row['volume']
     if row['volume'] > 0:
         acc['fuel_up'][b] += cashflow
         acc['fuel_volumes_up'][b] += row['volume']
+        acc['fine_up'][fb] += cashflow
     elif row['volume'] < 0:
         acc['fuel_down'][b] += cashflow
         acc['fuel_volumes_down'][b] += row['volume']
+        acc['fine_down'][fb] += cashflow
     if b in ('Gas', 'Wind'):
         key = site_group.get(row['id']) or row['id']
         acc['site_total'][key] = acc['site_total'].get(key, 0.0) + cashflow
@@ -105,6 +128,10 @@ def finalize_site_dict(d, threshold=1000):
 
 def finalize_bucket_dict(d):
     return {b: round(d.get(b, 0.0)) for b in BUCKETS}
+
+
+def finalize_fine_dict(d):
+    return {b: round(d.get(b, 0.0)) for b in FINE_BUCKETS}
 
 
 def fetch_generation_by_period(date):

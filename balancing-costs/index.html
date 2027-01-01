@@ -118,20 +118,42 @@
     }
     .demo-banner strong { color: var(--brand); }
 
-    #stats-row { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-    .stat-breakdown {
-      list-style: none;
-      margin: 10px 0 0;
-      padding: 10px 0 0;
-      border-top: 1px solid var(--border);
-      font-size: 13px;
-      color: var(--text);
+    .arithmetic-block {
+      margin: 18px 0 30px;
+      font-size: 17px;
     }
-    .stat-breakdown li { margin-bottom: 4px; }
-    .stat-breakdown li:last-child { margin-bottom: 0; }
-    .stat-breakdown .sign { display: inline-block; width: 14px; font-weight: 700; }
-    .stat-breakdown .sign-plus { color: #b45309; }
-    .stat-breakdown .sign-minus { color: #0d9e6e; }
+    .arith-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 5px 0;
+    }
+    .arith-row.total {
+      border-top: 2px solid var(--text);
+      margin-top: 6px;
+      padding-top: 12px;
+      font-weight: 700;
+      font-size: 19px;
+    }
+    .arith-row .sign {
+      display: inline-block;
+      width: 16px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .arith-row.total .sign { width: 16px; }
+    .sign-plus { color: #b45309; }
+    .sign-minus { color: #0d9e6e; }
+    .arithmetic-sub {
+      color: var(--muted);
+      font-size: 13.5px;
+      margin-top: 4px;
+    }
+    .detail-line {
+      color: var(--text);
+      font-size: 15px;
+      margin: 0 0 28px;
+    }
     .verify-box {
       background: var(--surface);
       border: 1px dashed var(--border);
@@ -182,15 +204,28 @@
       font-style: italic;
     }
 
-    .headline {
-      font-family: 'DM Serif Display', Georgia, serif;
-      font-size: 1.5rem;
-      font-weight: 400;
-      color: var(--brand);
-      line-height: 1.4;
-      margin: 0 0 24px;
+    .headline-row {
+      display: flex;
+      gap: 28px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      margin-top: 4px;
     }
-    .headline strong { color: inherit; }
+    .headline-row .arithmetic-block { flex: 1 1 320px; margin: 18px 0 0; }
+    .detail-box {
+      flex: 1 1 280px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-top: 18px;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .detail-box p { margin: 0 0 10px; }
+    .detail-box p:last-child { margin-bottom: 0; }
+    .detail-box strong { color: var(--brand); }
 
     .range-picker {
       display: flex;
@@ -271,9 +306,11 @@
       <button class="range-btn" data-days="0">All</button>
     </div>
 
-    <h2 class="headline" id="headline-text">Loading&hellip;</h2>
-
-    <div class="gas-stats" id="stats-row"></div>
+    <div class="headline-row">
+      <div class="detail-box" id="headline-text">Loading&hellip;</div>
+      <div class="arithmetic-block" id="total-breakdown"></div>
+    </div>
+    <p class="detail-line" id="wind-share-line"></p>
 
     <div class="chart-section">
       <div class="view-tabs" id="view-tabs">
@@ -283,41 +320,34 @@
       </div>
 
       <div class="view-panel active" id="panel-paid">
-        <p>Same data, split by direction. On the left, the named gas plants and wind farms paid to turn <strong>down</strong> &mdash; mostly wind curtailment. On the right, who got paid to turn <strong>up</strong> &mdash; overwhelmingly gas.</p>
+        <p>Same data, split by direction. On the left, the named gas plants and wind farms paid to produce <strong>less</strong> &mdash; mostly wind curtailment. On the right, who got paid to produce <strong>more</strong> &mdash; overwhelmingly gas.</p>
         <div class="pay-grid">
           <div class="pay-col">
             <div class="pay-col-head">
               <span class="pay-dot" style="background:#0d9e6e"></span>
               <div>
-                <div class="pay-col-title">Paid to turn DOWN</div>
+                <div class="pay-col-title">Paid to produce LESS</div>
                 <div class="pay-col-total" id="turndown-total">&mdash;</div>
               </div>
             </div>
             <div style="position:relative; height:320px;">
-              <canvas id="turndown-chart" data-share
-                data-share-title="Who got paid to turn down"
-                data-share-subtitle="Largest named recipients of GB balancing turn-down payments"
-                data-share-source="Source: Elexon Insights BMRS API"
-                data-share-filename="mygridgb-balancing-turndown"></canvas>
+              <canvas id="turndown-chart"></canvas>
             </div>
           </div>
           <div class="pay-col">
             <div class="pay-col-head">
               <span class="pay-dot" style="background:#6b7280"></span>
               <div>
-                <div class="pay-col-title">Paid to turn UP</div>
+                <div class="pay-col-title">Paid to produce MORE</div>
                 <div class="pay-col-total" id="turnup-total">&mdash;</div>
               </div>
             </div>
             <div style="position:relative; height:320px;">
-              <canvas id="turnup-chart" data-share
-                data-share-title="Who got paid to turn up"
-                data-share-subtitle="Largest named recipients of GB balancing turn-up payments"
-                data-share-source="Source: Elexon Insights BMRS API"
-                data-share-filename="mygridgb-balancing-turnup"></canvas>
+              <canvas id="turnup-chart"></canvas>
             </div>
           </div>
         </div>
+        <div id="pay-share-container"></div>
         <p class="data-note">Shows the largest named contributors only (same site list as the map) &mdash; totals above each chart cover just those identified sites, not every accepted bid or offer.</p>
       </div>
 
@@ -345,12 +375,18 @@
           </div>
         </div>
         <div class="map-legend">
-          <span><span class="map-dot" style="background:#6b7280"></span>Gas &mdash; paid to turn up</span>
+          <span><span class="map-dot" style="background:#6b7280"></span>Gas &mdash; paid to produce more</span>
           <span><span class="map-dot" style="background:#0d9e6e"></span>Wind &mdash; paid to curtail</span>
           <span><span class="map-dot" style="background:#f59e0b"></span>Other fuel types &mdash; share only, not mapped</span>
         </div>
         <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative. The inset chart shows the full period's cost split across all fuel types, including those not individually mapped.</p>
       </div>
+    </div>
+
+    <div class="chart-section" id="savings-section">
+      <h2>Possible saving with a bigger grid</h2>
+      <p id="savings-intro"></p>
+      <div class="arithmetic-block" id="savings-breakdown"></div>
     </div>
 
     <details class="verify-box">
@@ -413,6 +449,14 @@ function fmtDate(iso) {
 }
 
 const buckets = ['Wind', 'Gas', 'Interconnector', 'Other'];
+const fineBuckets = ['Gas', 'Renewables', 'Storage', 'Interconnector', 'Other'];
+const FINE_LABELS = {
+  Gas: 'gas power stations',
+  Renewables: 'renewables (wind, biomass, hydro)',
+  Storage: 'storage (pumped hydro)',
+  Interconnector: 'interconnectors',
+  Other: 'other power stations (nuclear, coal, oil)',
+};
 const charts = {};
 let historyData = null;
 let siteLookup = null;
@@ -420,6 +464,7 @@ let todayData = null;
 let map = null;
 let mapMarkers = [];
 let currentRangeDays = 30;
+let payShareAttached = false;
 let zoneLayer = null;
 let activeZoneId = null;
 let lastMatchedSites = [];
@@ -437,6 +482,8 @@ function sumRange(days) {
   const volumes = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
   const volumesUp = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
   const volumesDown = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
+  const totalsUpFine = { Gas: 0, Renewables: 0, Storage: 0, Interconnector: 0, Other: 0 };
+  const totalsDownFine = { Gas: 0, Renewables: 0, Storage: 0, Interconnector: 0, Other: 0 };
   const bySite = {}, bySiteUp = {}, bySiteDown = {};
   let generationWindMWh = 0, generationGasMWh = 0;
   let turnUpTotal = 0, turnDownTotal = 0;
@@ -449,6 +496,10 @@ function sumRange(days) {
       turnUpTotal += (d.totalsUp && d.totalsUp[b]) || 0;
       turnDownTotal += (d.totalsDown && d.totalsDown[b]) || 0;
     }
+    for (const b of fineBuckets) {
+      totalsUpFine[b] += (d.totalsUpFine && d.totalsUpFine[b]) || 0;
+      totalsDownFine[b] += (d.totalsDownFine && d.totalsDownFine[b]) || 0;
+    }
     generationWindMWh += d.generationWindMWh || 0;
     generationGasMWh += d.generationGasMWh || 0;
     sumDict(bySite, d.bySite);
@@ -456,7 +507,7 @@ function sumRange(days) {
     sumDict(bySiteDown, d.bySiteDown);
   }
   const grandTotal = buckets.reduce((s, b) => s + totals[b], 0);
-  return { totals, volumes, volumesUp, volumesDown, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, turnUpTotal, turnDownTotal };
+  return { totals, volumes, volumesUp, volumesDown, totalsUpFine, totalsDownFine, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, turnUpTotal, turnDownTotal };
 }
 
 function updateVerifyPrompt(fromDate, toDate, totals) {
@@ -479,7 +530,7 @@ Does this roughly check out? A sample day or two is enough to sanity-check the m
   if (el) el.value = prompt;
 }
 
-function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, turnUpTotal, turnDownTotal) {
+function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine) {
   const gasPct = Math.round(totals.Gas / grandTotal * 100);
   const windPct = Math.round(totals.Wind / grandTotal * 100);
   // Wind's net cashflow (bids + offers) occasionally nets to a credit rather than a cost,
@@ -488,25 +539,30 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, t
   const ratio = windIsCost ? (totals.Gas / totals.Wind).toFixed(1) : null;
 
   document.getElementById('headline-text').innerHTML = windIsCost
-    ? `${leadIn}, paying gas power stations to change their output cost <strong>${fmtGBPShort(totals.Gas)}</strong> &mdash; ` +
-      `about <strong>${ratio}&times;</strong> more than the <strong>${fmtGBPShort(totals.Wind)}</strong> paid to turn wind farms down.`
-    : `${leadIn}, paying gas power stations to change their output cost <strong>${fmtGBPShort(totals.Gas)}</strong>. ` +
-      `Turning wind farms down didn't add to that bill &mdash; it actually saved <strong>${fmtGBPShort(Math.abs(totals.Wind))}</strong> overall.`;
+    ? `<p>${leadIn}, paying gas power stations to change their output cost <strong>${fmtGBPShort(totals.Gas)}</strong>.</p>` +
+      `<p>That's about <strong>${ratio}&times;</strong> more than the <strong>${fmtGBPShort(totals.Wind)}</strong> paid to turn wind farms down.</p>`
+    : `<p>${leadIn}, paying gas power stations to change their output cost <strong>${fmtGBPShort(totals.Gas)}</strong>.</p>` +
+      `<p>Turning wind farms down didn't add to that bill &mdash; it actually saved <strong>${fmtGBPShort(Math.abs(totals.Wind))}</strong> overall.</p>`;
 
-  const statsRow = document.getElementById('stats-row');
-  const downIsSaving = turnDownTotal < 0;
-  const totalCard = `
-    <div class="stat-card highlight">
-      <div class="stat-label">Total cost to balance the grid</div>
-      <div class="stat-val">${fmtGBPShort(grandTotal)}</div>
-      <div class="stat-sub">${totalSub}</div>
-      <ul class="stat-breakdown">
-        <li><span class="sign sign-plus">+</span> ${fmtGBPShort(turnUpTotal)} paid to turn stations <strong>up</strong></li>
-        <li><span class="sign ${downIsSaving ? 'sign-minus' : 'sign-plus'}">${downIsSaving ? '&minus;' : '+'}</span> ${fmtGBPShort(Math.abs(turnDownTotal))} ${downIsSaving ? 'saved' : 'paid'} turning stations <strong>down</strong></li>
-      </ul>
-    </div>`;
+  // Net cost per fuel type (turn-up cashflow + turn-down cashflow combined) --
+  // simpler and more honest than splitting by direction: a fuel type can net
+  // a credit (money back) rather than a cost if enough of its accepted bids
+  // cleared at negative prices, and this shows that plainly per fuel rather
+  // than implying the whole "turned down" side was a flat saving.
+  const rows = fineBuckets
+    .map(b => [b, (totalsUpFine[b] || 0) + (totalsDownFine[b] || 0)])
+    .filter(([, v]) => Math.abs(v) > 10000)
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
 
-  statsRow.innerHTML = totalCard;
+  const rowsHTML = rows.map(([b, v]) => {
+    const isCredit = v < 0;
+    return `<div class="arith-row"><span class="sign ${isCredit ? 'sign-minus' : 'sign-plus'}">${isCredit ? '&minus;' : '+'}</span> <span>${fmtGBPShort(Math.abs(v))} ${isCredit ? 'credit from' : 'paid to'} ${FINE_LABELS[b]}</span></div>`;
+  }).join('');
+
+  document.getElementById('total-breakdown').innerHTML = `
+    ${rowsHTML}
+    <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(grandTotal)} total cost to balance the grid</span></div>
+    <div class="arithmetic-sub">${totalSub}</div>`;
 }
 
 function updateBarChart(labels, datasets, maxTicksLimit) {
@@ -592,14 +648,14 @@ function render(rangeDays) {
 
   const allDays = historyData.days;
   const days = rangeDays > 0 ? allDays.slice(-rangeDays) : allDays;
-  const { totals, volumes, volumesUp, volumesDown, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, turnUpTotal, turnDownTotal } = sumRange(days);
+  const { totals, volumes, volumesUp, volumesDown, totalsUpFine, totalsDownFine, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, turnUpTotal, turnDownTotal } = sumRange(days);
 
   const startLabel = fmtDate(days[0].date);
   const endLabel = fmtDate(days[days.length - 1].date);
   const rangeLabel = days.length === 1 ? startLabel : `${startLabel} &ndash; ${endLabel} (${days.length} days)`;
   document.getElementById('demo-date-label').textContent = rangeLabel.replace(/&ndash;/, '–');
 
-  renderHeadlineAndStats(`Over ${rangeLabel}`, totals, volumes, grandTotal, `${days.length} day${days.length === 1 ? '' : 's'}, all BM actions`, turnUpTotal, turnDownTotal);
+  renderHeadlineAndStats(`Over ${rangeLabel}`, totals, volumes, grandTotal, `${days.length} day${days.length === 1 ? '' : 's'}, all BM actions`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine);
   updateVerifyPrompt(days[0].date, days[days.length - 1].date, totals);
 
   const labels = days.map(d => {
@@ -625,14 +681,14 @@ function renderToday() {
   document.getElementById('period-chart-title').textContent = 'Balancing cost over the last 24 hours, by settlement period';
   document.getElementById('period-chart-desc').textContent = "Every Balancing Mechanism bid and offer NESO has accepted in the trailing 24 hours, settlement period by settlement period, grouped by fuel type. Updates roughly every 30 minutes as new periods settle.";
 
-  const { totals, volumes, volumesUp, volumesDown, totalsUp, totalsDown, grandTotal, byPeriod, bySite, bySiteUp, bySiteDown, windowStart, windowEnd, generated, generationWindMWh, generationGasMWh } = todayData;
+  const { totals, volumes, volumesUp, volumesDown, totalsUp, totalsDown, totalsUpFine, totalsDownFine, grandTotal, byPeriod, bySite, bySiteUp, bySiteDown, windowStart, windowEnd, generated, generationWindMWh, generationGasMWh } = todayData;
   const generatedTime = new Date(generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   const fmtDT = iso => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   document.getElementById('demo-date-label').textContent = `Rolling 24 hours: ${fmtDT(windowStart)} \u2013 ${fmtDT(windowEnd)} (updated ${generatedTime} UK time)`;
 
   const turnUpTotal = buckets.reduce((s, b) => s + (totalsUp[b] || 0), 0);
   const turnDownTotal = buckets.reduce((s, b) => s + (totalsDown[b] || 0), 0);
-  renderHeadlineAndStats('Over the last 24 hours', totals, volumes, grandTotal, `${byPeriod.length} of 48 periods &middot; updated ${generatedTime}`, turnUpTotal, turnDownTotal);
+  renderHeadlineAndStats('Over the last 24 hours', totals, volumes, grandTotal, `${byPeriod.length} of 48 periods &middot; updated ${generatedTime}`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine);
   updateVerifyPrompt(byPeriod[0].date, byPeriod[byPeriod.length - 1].date, totals);
 
   const labels = byPeriod.map(p => {
@@ -802,16 +858,22 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
   const avgGasUpPrice = gasUpMWh > 0 ? totals.Gas / gasUpMWh : null;
   const counterfactualCost = avgGasUpPrice != null ? windDownMWh * avgGasUpPrice : null;
 
-  const statsRow = document.getElementById('stats-row');
-  const stat = (label, value, sub) => `
-    <div class="stat-card highlight">
-      <div class="stat-label">${label}</div>
-      <div class="stat-val">${value}</div>
-      <div class="stat-sub">${sub}</div>
-    </div>`;
-  statsRow.insertAdjacentHTML('beforeend',
-    stat('Share of wind power turned off', curtailedSharePct != null ? `${curtailedSharePct}%` : 'n/a', curtailedSharePct != null ? `${fmtMWh(windDownMWh)} out of ${fmtMWh(generationWindMWh)} of wind power generated` : 'generation data unavailable') +
-    stat('Possible saving with a bigger grid', counterfactualCost != null ? fmtGBPShort(counterfactualCost) : 'n/a', counterfactualCost != null ? `${fmtGBP(avgGasUpPrice)}/MWh today, paid to gas to cover for that wind &rarr; ~£0/MWh if the grid could carry it instead` : 'no gas turn-up this period'));
+  document.getElementById('wind-share-line').innerHTML = curtailedSharePct != null
+    ? `Of the <strong>${fmtMWh(generationWindMWh)}</strong> of wind power generated, <strong>${curtailedSharePct}%</strong> (${fmtMWh(windDownMWh)}) was turned off.`
+    : 'Wind generation data unavailable for this period.';
+
+  const savingsSection = document.getElementById('savings-section');
+  if (counterfactualCost == null) {
+    savingsSection.style.display = 'none';
+    return;
+  }
+  savingsSection.style.display = '';
+  document.getElementById('savings-intro').textContent =
+    'The wind that got turned off still had to be replaced with gas. Here\u2019s roughly what that cost today, versus what it would cost if the grid had enough capacity to carry that wind instead:';
+  document.getElementById('savings-breakdown').innerHTML = `
+    <div class="arith-row"><span class="sign sign-plus">+</span> <span>${fmtGBPShort(counterfactualCost)} paid to gas at ${fmtGBP(avgGasUpPrice)}/MWh to cover the wind that was turned off</span></div>
+    <div class="arith-row"><span class="sign sign-minus">&minus;</span> <span>£0 estimated cost if the grid could carry that wind instead (~£0/MWh)</span></div>
+    <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(counterfactualCost)} possible saving with a bigger grid</span></div>`;
 }
 
 function renderPayPanels(bySiteUp, bySiteDown) {
@@ -826,6 +888,19 @@ function renderPayPanels(bySiteUp, bySiteDown) {
   const maxVal = Math.max(1, ...downItems.map(s => s.cost), ...upItems.map(s => s.cost));
   updatePayChart('turndown-chart', 'turndown', downItems, maxVal);
   updatePayChart('turnup-chart', 'turnup', upItems, maxVal);
+
+  if (!payShareAttached) {
+    payShareAttached = true;
+    ChartShare.attachMulti('#pay-share-container', [
+      { canvasId: 'turndown-chart', heading: 'Paid to produce less', totalId: 'turndown-total', color: '#0d9e6e' },
+      { canvasId: 'turnup-chart', heading: 'Paid to produce more', totalId: 'turnup-total', color: '#6b7280' },
+    ], {
+      title: 'Who got paid',
+      subtitle: () => document.getElementById('demo-date-label').textContent,
+      source: 'Source: Elexon Insights BMRS API',
+      filename: 'mygridgb-balancing-who-got-paid',
+    });
+  }
 }
 
 (async () => {

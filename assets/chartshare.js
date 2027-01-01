@@ -162,6 +162,98 @@
     return out;
   }
 
+  // Combine several Chart.js canvases into one branded card, each with its
+  // own small heading/total drawn above it (e.g. two side-by-side panels
+  // that are normally compared together and should be shared as one image).
+  async function buildMultiCard(panels, opts) {
+    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+
+    const PAD = 32;
+    const GAP = 28;
+    const PANEL_HEAD = 46;
+    const rowWord = 34, rowTitle = opts.title ? 30 : 0, rowSub = opts.subtitle ? 22 : 0, gap = 18;
+    const HEAD = PAD + rowWord + rowTitle + rowSub + gap;
+    const FOOT = 44;
+    const bodyH = Math.max(...panels.map(p => p.ch));
+    const totalChartW = panels.reduce((s, p) => s + p.cw, 0) + GAP * (panels.length - 1);
+    const W = totalChartW + PAD * 2;
+    const H = HEAD + PANEL_HEAD + bodyH + FOOT + PAD;
+    const S = 2;
+
+    const out = document.createElement('canvas');
+    out.width = W * S;
+    out.height = H * S;
+    const g = out.getContext('2d');
+    g.scale(S, S);
+
+    g.fillStyle = BG;
+    g.fillRect(0, 0, W, H);
+
+    let y = PAD;
+    g.textBaseline = 'alphabetic';
+    g.font = `400 22px ${SERIF}`;
+    g.fillStyle = BRAND;
+    g.fillText('MyGridGB', PAD, y + 18);
+    g.font = `500 13px ${SANS}`;
+    g.fillStyle = MUTED;
+    g.textAlign = 'right';
+    g.fillText(SITE, W - PAD, y + 16);
+    g.textAlign = 'left';
+    y += rowWord;
+
+    if (opts.title) {
+      g.font = `600 19px ${SANS}`;
+      g.fillStyle = INK;
+      g.fillText(opts.title, PAD, y + 18, W - PAD * 2);
+      y += rowTitle;
+    }
+    if (opts.subtitle) {
+      g.font = `400 13px ${SANS}`;
+      g.fillStyle = MUTED;
+      g.fillText(opts.subtitle, PAD, y + 13, W - PAD * 2);
+      y += rowSub;
+    }
+    y += gap;
+
+    let x = PAD;
+    panels.forEach(p => {
+      if (p.color) {
+        g.fillStyle = p.color;
+        g.beginPath(); g.arc(x + 5, y + 7, 5, 0, Math.PI * 2); g.fill();
+      }
+      g.font = `600 13px ${SANS}`;
+      g.fillStyle = MUTED;
+      g.fillText((p.heading || '').toUpperCase(), x + (p.color ? 16 : 0), y + 12);
+      if (p.total) {
+        g.font = `600 20px ${SERIF}`;
+        g.fillStyle = BRAND;
+        g.fillText(p.total, x + (p.color ? 16 : 0), y + 36);
+      }
+      g.drawImage(p.src, x, y + PANEL_HEAD + (bodyH - p.ch) / 2, p.cw, p.ch);
+      x += p.cw + GAP;
+    });
+
+    const fy = HEAD + PANEL_HEAD + bodyH + PAD - 8;
+    g.font = `400 12px ${SANS}`;
+    g.fillStyle = MUTED;
+    if (opts.source) g.fillText(opts.source, PAD, fy + 14, W - PAD * 2 - 160);
+    g.textAlign = 'right';
+    g.fillText('As of ' + fmtDate(new Date()), W - PAD, fy + 14);
+    g.textAlign = 'left';
+
+    return out;
+  }
+
+  async function makeMultiImage(panelDefs, opts) {
+    const panels = await Promise.all(panelDefs.map(async pd => {
+      const source = await resolveSource(pd.canvasId, opts);
+      return Object.assign({}, source, { heading: pd.heading, total: pd.total, color: pd.color });
+    }));
+    const card = await buildMultiCard(panels, opts);
+    const blob = await canvasToBlob(card);
+    return { blob, dataUrl: card.toDataURL('image/png') };
+  }
+
   function canvasToBlob(canvas) {
     return new Promise(res => canvas.toBlob(res, 'image/png'));
   }
@@ -267,20 +359,88 @@
       if (opts.container) document.querySelector(opts.container).appendChild(bar);
       else wrap.insertAdjacentElement('afterend', bar);
 
+      // Re-read data-share-* attributes at click time (not just at attach
+      // time) so a later change — e.g. updating the subtitle to reflect
+      // whichever date range is currently selected — is picked up.
+      const liveOpts = () => Object.assign({}, opts, {
+        title: canvas.dataset.shareTitle || opts.title || '',
+        subtitle: canvas.dataset.shareSubtitle || opts.subtitle || '',
+        source: canvas.dataset.shareSource || opts.source || '',
+        filename: canvas.dataset.shareFilename || opts.filename,
+      });
+
       shBtn.addEventListener('click', async () => {
         shBtn.disabled = true;
         try {
-          const { blob, dataUrl } = await makeImage(canvasId, opts);
-          const r = await share(blob, opts);
+          const o = liveOpts();
+          const { blob, dataUrl } = await makeImage(canvasId, o);
+          const r = await share(blob, o);
           if (r === 'copied') toast('Image copied – paste it straight into your post');
-          else if (r === 'failed') { download(dataUrl, opts.filename + '.png'); toast('Image downloaded'); }
+          else if (r === 'failed') { download(dataUrl, o.filename + '.png'); toast('Image downloaded'); }
         } catch (e) { console.error(e); }
         shBtn.disabled = false;
       });
       dlBtn.addEventListener('click', async () => {
         dlBtn.disabled = true;
-        try { const { dataUrl } = await makeImage(canvasId, opts); download(dataUrl, opts.filename + '.png'); }
+        try { const o = liveOpts(); const { dataUrl } = await makeImage(canvasId, o); download(dataUrl, o.filename + '.png'); }
         catch (e) { console.error(e); }
+        dlBtn.disabled = false;
+      });
+    },
+
+    exportMulti: makeMultiImage,
+
+    // Attach one combined share/download toolbar covering several charts at
+    // once (e.g. two panels meant to be read side by side) into `container`.
+    // `panelDefs`: [{ canvasId, heading, totalId, color }, ...]. `opts.subtitle`
+    // can be a function returning the live subtitle string (e.g. current
+    // date range) instead of a fixed one.
+    attachMulti(container, panelDefs, opts) {
+      opts = opts || {};
+      injectStyles();
+      const host = typeof container === 'string' ? document.querySelector(container) : container;
+      if (!host) return;
+      const bar = document.createElement('div');
+      bar.className = 'chartshare';
+      const shBtn = document.createElement('button');
+      shBtn.className = 'cs-primary';
+      shBtn.innerHTML = ICON_SH + '<span>Share image</span>';
+      const dlBtn = document.createElement('button');
+      dlBtn.className = 'cs-secondary';
+      dlBtn.innerHTML = ICON_DL + '<span>Download</span>';
+      bar.appendChild(shBtn);
+      bar.appendChild(dlBtn);
+      host.appendChild(bar);
+
+      const liveOpts = () => {
+        const subtitle = typeof opts.subtitle === 'function' ? opts.subtitle() : opts.subtitle;
+        return Object.assign({}, opts, { subtitle });
+      };
+      const livePanels = () => panelDefs.map(pd => ({
+        canvasId: pd.canvasId,
+        heading: pd.heading,
+        color: pd.color,
+        total: pd.totalId ? (document.getElementById(pd.totalId) || {}).textContent : pd.total,
+      }));
+
+      shBtn.addEventListener('click', async () => {
+        shBtn.disabled = true;
+        try {
+          const o = liveOpts();
+          const { blob, dataUrl } = await makeMultiImage(livePanels(), o);
+          const r = await share(blob, o);
+          if (r === 'copied') toast('Image copied – paste it straight into your post');
+          else if (r === 'failed') { download(dataUrl, (o.filename || 'mygridgb') + '.png'); toast('Image downloaded'); }
+        } catch (e) { console.error(e); }
+        shBtn.disabled = false;
+      });
+      dlBtn.addEventListener('click', async () => {
+        dlBtn.disabled = true;
+        try {
+          const o = liveOpts();
+          const { dataUrl } = await makeMultiImage(livePanels(), o);
+          download(dataUrl, (o.filename || 'mygridgb') + '.png');
+        } catch (e) { console.error(e); }
         dlBtn.disabled = false;
       });
     },

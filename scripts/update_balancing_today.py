@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from balancing_common import (
     fetch_period, load_bmu_maps, new_accumulators, accumulate,
-    finalize_site_dict, finalize_bucket_dict, fetch_generation_by_period,
+    finalize_site_dict, finalize_bucket_dict, finalize_fine_dict, fetch_generation_by_period,
 )
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -96,6 +96,8 @@ def main():
         'totals': finalize_bucket_dict(acc['fuel_totals']),
         'totalsUp': finalize_bucket_dict(acc['fuel_up']),
         'totalsDown': finalize_bucket_dict(acc['fuel_down']),
+        'totalsUpFine': finalize_fine_dict(acc['fine_up']),
+        'totalsDownFine': finalize_fine_dict(acc['fine_down']),
         'volumes': finalize_bucket_dict(acc['fuel_volumes']),
         'volumesUp': finalize_bucket_dict(acc['fuel_volumes_up']),
         'volumesDown': finalize_bucket_dict(acc['fuel_volumes_down']),
