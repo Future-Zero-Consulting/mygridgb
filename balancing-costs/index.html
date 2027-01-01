@@ -218,8 +218,8 @@
       margin-top: 4px;
     }
     .headline-row .arithmetic-block { flex: 1 1 320px; margin: 18px 0 0; }
+    .headline-col { flex: 1 1 280px; display: flex; flex-direction: column; }
     .detail-box {
-      flex: 1 1 280px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -232,6 +232,23 @@
     .detail-box p { margin: 0 0 10px; }
     .detail-box p:last-child { margin-bottom: 0; }
     .detail-box strong { color: var(--brand); }
+    .savings-teaser {
+      display: block;
+      text-decoration: none;
+      border-color: var(--brand);
+      transition: border-color .15s;
+    }
+    .savings-teaser:hover { border-color: var(--brand-solid); text-decoration: none; }
+    .savings-teaser-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .03em;
+    }
+    .savings-teaser-figure { font-size: 28px; font-weight: 800; color: var(--brand); margin: 4px 0 2px; }
+    .savings-teaser-sub { color: var(--muted); font-size: 13.5px; }
+    .savings-teaser-arrow { color: var(--brand); font-weight: 600; }
 
     .page-intro-list {
       color: var(--muted);
@@ -328,7 +345,10 @@
     </div>
 
     <div class="headline-row">
-      <div class="detail-box" id="headline-text">Loading&hellip;</div>
+      <div class="headline-col">
+        <div class="detail-box" id="headline-text">Loading&hellip;</div>
+        <a href="#savings-section" class="detail-box savings-teaser" id="savings-teaser" style="display:none"></a>
+      </div>
       <div class="arithmetic-block" id="total-breakdown"></div>
     </div>
     <div class="chart-section">
@@ -943,8 +963,10 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
     : 'Wind generation data unavailable for this period.';
 
   const savingsSection = document.getElementById('savings-section');
+  const savingsTeaser = document.getElementById('savings-teaser');
   if (counterfactualCost == null) {
     savingsSection.style.display = 'none';
+    savingsTeaser.style.display = 'none';
     return;
   }
   savingsSection.style.display = '';
@@ -955,6 +977,12 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
     <div class="arith-row"><span class="sign sign-minus">&minus;</span> <span>£0 estimated cost if the grid could carry that wind instead (~£0/MWh)</span></div>
     <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(counterfactualCost)} possible saving with a bigger grid</span></div>
     <div class="arithmetic-sub">${billShareText(counterfactualCost, generationTotalMWh)}</div>`;
+
+  savingsTeaser.style.display = '';
+  savingsTeaser.innerHTML = `
+    <div class="savings-teaser-label">Possible saving with a bigger grid</div>
+    <div class="savings-teaser-figure">${fmtGBPShort(counterfactualCost)}</div>
+    <div class="savings-teaser-sub">cheaper bills if the grid could carry the wind that got turned off, instead of replacing it with gas <span class="savings-teaser-arrow">&rarr;</span></div>`;
 }
 
 function renderPayPanels(bySiteUp, bySiteDown) {
