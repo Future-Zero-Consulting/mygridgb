@@ -3,47 +3,20 @@
 data/balancing-costs-history.json. Run daily by .github/workflows/balancing-history.yml.
 """
 import json
-import subprocess
 import sys
-import urllib.request
 import collections
 import datetime
 import os
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from balancing_common import BUCKETS, bucket, fetch_period, load_bmu_maps
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY_PATH = os.path.join(REPO_ROOT, 'data', 'balancing-costs-history.json')
-BASE = 'https://data.elexon.co.uk/bmrs/api/v1/balancing/settlement/stack/all'
-BMU_URL = 'https://data.elexon.co.uk/bmrs/api/v1/reference/bmunits/all'
 MAX_DAYS_KEPT = 400
 
-BUCKETS = ['Wind', 'Gas', 'Interconnector', 'Other']
 
-
-def bucket(raw):
-    if raw == 'WIND':
-        return 'Wind'
-    if raw in ('CCGT', 'OCGT'):
-        return 'Gas'
-    if raw and raw.startswith('INT'):
-        return 'Interconnector'
-    return 'Other'
-
-
-def fetch_json(url):
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        return json.load(resp)
-
-
-def fetch_period(date, side, period):
-    url = f'{BASE}/{side}/{date}/{period}'
-    try:
-        return fetch_json(url).get('data', [])
-    except Exception as e:
-        print(f'warning: failed {side} period {period}: {e}', file=sys.stderr)
-        return []
-
-
-def build_day(date, fuel_raw, lead_party):
+def build_day(date, fuel_raw, site_group):
     fuel_totals = collections.defaultdict(float)
     fuel_volumes = collections.defaultdict(float)
     site_cost = collections.defaultdict(float)
@@ -57,8 +30,8 @@ def build_day(date, fuel_raw, lead_party):
                 fuel_totals[b] += cashflow
                 fuel_volumes[b] += r['volume']
                 if b in ('Gas', 'Wind'):
-                    party = lead_party.get(r['id']) or r['id']
-                    site_cost[party] += cashflow
+                    key = site_group.get(r['id']) or r['id']
+                    site_cost[key] += cashflow
 
     site_cost = {k: round(v) for k, v in site_cost.items() if abs(v) > 1000}
 
@@ -83,11 +56,9 @@ def main():
         print(f'{target_date} already present, skipping')
         return
 
-    bmunits = fetch_json(BMU_URL)
-    fuel_raw = {u['elexonBmUnit']: u.get('fuelType') for u in bmunits if u.get('elexonBmUnit')}
-    lead_party = {u['elexonBmUnit']: u.get('leadPartyName') for u in bmunits if u.get('elexonBmUnit')}
+    fuel_raw, site_group = load_bmu_maps()
 
-    day = build_day(target_date, fuel_raw, lead_party)
+    day = build_day(target_date, fuel_raw, site_group)
     history['days'].append(day)
     history['days'].sort(key=lambda d: d['date'])
     history['days'] = history['days'][-MAX_DAYS_KEPT:]
