@@ -61,23 +61,6 @@
       color: var(--brand);
     }
     .map-wrap { position: relative; }
-    .map-inset {
-      position: absolute;
-      top: 14px;
-      right: 14px;
-      z-index: 1000;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px 10px 4px;
-      width: 160px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
-    }
-    .map-inset-chart { position: relative; height: 150px; }
-    @media (max-width: 560px) {
-      .map-inset { width: 92px; padding: 5px 5px 1px; top: 8px; right: 8px; }
-      .map-inset-chart { height: 80px; }
-    }
     .zone-back-btn {
       display: none;
       position: absolute;
@@ -342,13 +325,12 @@
       <div class="detail-box" id="headline-text">Loading&hellip;</div>
       <div class="arithmetic-block" id="total-breakdown"></div>
     </div>
-    <p class="detail-line" id="wind-share-line"></p>
-
     <div class="chart-section">
       <div class="view-tabs" id="view-tabs">
         <button type="button" class="view-tab active" data-view="paid">Who got paid</button>
         <button type="button" class="view-tab" data-view="byday">By settlement period</button>
         <button type="button" class="view-tab" data-view="map">Map</button>
+        <button type="button" class="view-tab" data-view="energy">Energy lost</button>
       </div>
 
       <div class="view-panel active" id="panel-paid">
@@ -400,16 +382,16 @@
         <div class="map-wrap">
           <div id="site-map"></div>
           <button type="button" class="zone-back-btn" id="zone-back-btn">&larr; All zones</button>
-          <div class="map-inset">
-            <div class="map-inset-chart">
-              <canvas id="share-chart"></canvas>
-            </div>
-          </div>
         </div>
         <div class="map-legend">
           <span><span class="cost-gradient-bar"></span>Lower cost &rarr; higher cost (dot size and colour both reflect balancing cost at that site)</span>
         </div>
-        <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative. The inset chart shows the full period's cost split across all fuel types, including those not individually mapped.</p>
+        <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative.</p>
+      </div>
+
+      <div class="view-panel" id="panel-energy">
+        <p>Wind farms that get turned down don't just lose out &mdash; the grid usually has to replace that missing generation with something else, typically gas.</p>
+        <p class="detail-line" id="wind-share-line"></p>
       </div>
     </div>
 
@@ -471,6 +453,13 @@ function fmtGBPShort(n) {
 function fmtMWh(n) {
   const rounded = Math.round(n / 1000) * 1000;
   return `${rounded.toLocaleString()} MWh`;
+}
+
+// TWh reads far more naturally than MWh once volumes run into the millions.
+function fmtTWh(mwh) {
+  const twh = mwh / 1e6;
+  const digits = Math.abs(twh) < 10 ? 2 : 1;
+  return `${twh.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })} TWh`;
 }
 
 function fmtDate(iso) {
@@ -695,38 +684,6 @@ function updateAreaChart(labels, datasets, maxTicksLimit) {
   }
 }
 
-function updateDonut(totals, grandTotal) {
-  const shareEntries = buckets.map(b => ({ b, v: totals[b] })).filter(e => e.v > 0);
-  if (charts.share) {
-    charts.share.data.labels = shareEntries.map(e => e.b);
-    charts.share.data.datasets[0].data = shareEntries.map(e => e.v);
-    charts.share.data.datasets[0].backgroundColor = shareEntries.map(e => COLORS[e.b]);
-    charts.share.options.plugins.tooltip.callbacks.label = ctx => ` ${ctx.label}: ${fmtGBP(ctx.parsed)} (${Math.round(ctx.parsed / grandTotal * 100)}%)`;
-    charts.share.update();
-  } else {
-    charts.share = new Chart(document.getElementById('share-chart'), {
-      type: 'doughnut',
-      data: {
-        labels: shareEntries.map(e => e.b),
-        datasets: [{
-          data: shareEntries.map(e => e.v),
-          backgroundColor: shareEntries.map(e => COLORS[e.b]),
-          borderColor: themeColor('--surface'),
-          borderWidth: 2,
-        }],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${fmtGBP(ctx.parsed)} (${Math.round(ctx.parsed / grandTotal * 100)}%)` } },
-        },
-      },
-    });
-  }
-}
-
 function setActiveButton(value) {
   document.querySelectorAll('.range-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.days === String(value));
@@ -761,7 +718,6 @@ function render(rangeDays) {
     borderWidth: 0,
   }));
   updateAreaChart(labels, datasets, 12);
-  updateDonut(totals, grandTotal);
   renderMap(bySite);
   renderPayPanels(bySiteUp, bySiteDown);
   renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh, generationTotalMWh);
@@ -791,7 +747,6 @@ function renderToday() {
     borderWidth: 0,
   }));
   updateAreaChart(labels, datasets, 12);
-  updateDonut(totals, grandTotal);
   renderMap(bySite);
   renderPayPanels(bySiteUp, bySiteDown);
   renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh, generationTotalMWh);
@@ -872,8 +827,8 @@ function zoneStyle(feature) {
   const intensity = maxZoneCost > 0 ? Math.sqrt(cost / maxZoneCost) : 0;
   const isOffshore = feature.properties.kind === 'offshore';
   return {
-    fillColor: isOffshore ? '#0d9e6e' : '#6b7280',
-    fillOpacity: cost > 0 ? 0.15 + intensity * 0.55 : 0.05,
+    fillColor: cost > 0 ? costColor(intensity) : themeColor('--border'),
+    fillOpacity: cost > 0 ? 0.35 + intensity * 0.5 : 0.08,
     color: themeColor('--border'),
     weight: 1,
     dashArray: isOffshore ? '4,3' : null,
@@ -959,7 +914,7 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
   const counterfactualCost = avgGasUpPrice != null ? windDownMWh * avgGasUpPrice : null;
 
   document.getElementById('wind-share-line').innerHTML = curtailedSharePct != null
-    ? `Of the <strong>${fmtMWh(generationWindMWh)}</strong> of wind power generated, <strong>${curtailedSharePct}%</strong> (${fmtMWh(windDownMWh)}) was turned off.`
+    ? `Of the <strong>${fmtTWh(generationWindMWh)}</strong> of wind power generated, <strong>${curtailedSharePct}%</strong> (${fmtTWh(windDownMWh)}) was turned off.`
     : 'Wind generation data unavailable for this period.';
 
   const savingsSection = document.getElementById('savings-section');
@@ -1080,7 +1035,6 @@ function renderPayPanels(bySiteUp, bySiteDown) {
           if (charts.period) charts.period.resize();
         } else if (tab.dataset.view === 'map') {
           if (map) map.invalidateSize();
-          if (charts.share) charts.share.resize();
         }
       });
     });
@@ -1105,17 +1059,13 @@ function renderPayPanels(bySiteUp, bySiteDown) {
 })();
 
 document.addEventListener('themechange', () => {
-  const muted = themeColor('--muted'), text = themeColor('--text'), border = themeColor('--border'), surface = themeColor('--surface');
+  const muted = themeColor('--muted'), text = themeColor('--text'), border = themeColor('--border');
   if (charts.period) {
     charts.period.options.scales.x.ticks.color = muted;
     charts.period.options.scales.y.ticks.color = muted;
     charts.period.options.scales.y.grid.color = border;
     charts.period.options.plugins.legend.labels.color = text;
     charts.period.update();
-  }
-  if (charts.share) {
-    charts.share.data.datasets[0].borderColor = surface;
-    charts.share.update();
   }
   ['turndown', 'turnup'].forEach(key => {
     if (!charts[key]) return;
