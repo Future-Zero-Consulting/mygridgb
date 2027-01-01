@@ -34,6 +34,32 @@
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) #site-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
     }
+    .pay-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+    }
+    @media (max-width: 760px) {
+      .pay-grid { grid-template-columns: 1fr; }
+    }
+    .pay-col-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .pay-dot { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; }
+    .pay-col-title {
+      font-size: 12.5px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .pay-col-total {
+      font-family: 'DM Serif Display', Georgia, serif;
+      font-size: 1.5rem;
+      color: var(--brand);
+    }
     .map-wrap { position: relative; }
     .map-inset {
       position: absolute;
@@ -74,6 +100,34 @@
       margin-bottom: 28px;
     }
     .demo-banner strong { color: var(--brand); }
+
+    .verify-box {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin: 28px 0 48px;
+    }
+    .verify-head {
+      font-size: 13.5px;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .verify-head strong { color: var(--brand); }
+    .verify-textarea {
+      width: 100%;
+      box-sizing: border-box;
+      font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+      background: var(--brand-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      resize: vertical;
+    }
 
     .assump {
       margin: 0 0 18px;
@@ -166,6 +220,52 @@
     <div class="gas-stats" id="stats-row"></div>
 
     <div class="chart-section">
+      <h2>Who actually gets paid</h2>
+      <p>Same data, split by direction. On the left, the named gas plants and wind farms paid to turn <strong>down</strong> &mdash; mostly wind curtailment. On the right, who gets paid to turn <strong>up</strong> &mdash; overwhelmingly gas.</p>
+      <div class="pay-grid">
+        <div class="pay-col">
+          <div class="pay-col-head">
+            <span class="pay-dot" style="background:#0d9e6e"></span>
+            <div>
+              <div class="pay-col-title">Paid to turn DOWN</div>
+              <div class="pay-col-total" id="turndown-total">&mdash;</div>
+            </div>
+          </div>
+          <div style="position:relative; height:320px;">
+            <canvas id="turndown-chart" data-share
+              data-share-title="Who gets paid to turn down"
+              data-share-subtitle="Largest named recipients of GB balancing turn-down payments"
+              data-share-source="Source: Elexon Insights BMRS API"
+              data-share-filename="mygridgb-balancing-turndown"></canvas>
+          </div>
+        </div>
+        <div class="pay-col">
+          <div class="pay-col-head">
+            <span class="pay-dot" style="background:#6b7280"></span>
+            <div>
+              <div class="pay-col-title">Paid to turn UP</div>
+              <div class="pay-col-total" id="turnup-total">&mdash;</div>
+            </div>
+          </div>
+          <div style="position:relative; height:320px;">
+            <canvas id="turnup-chart" data-share
+              data-share-title="Who gets paid to turn up"
+              data-share-subtitle="Largest named recipients of GB balancing turn-up payments"
+              data-share-source="Source: Elexon Insights BMRS API"
+              data-share-filename="mygridgb-balancing-turnup"></canvas>
+          </div>
+        </div>
+      </div>
+      <p class="data-note">Shows the largest named contributors only (same site list as the map below) &mdash; totals above each chart cover just those identified sites, not every accepted bid or offer.</p>
+    </div>
+
+    <div class="verify-box">
+      <div class="verify-head">🤖 <strong>Don't take our word for it.</strong> Paste this into Claude, ChatGPT or any AI agent that can fetch web data, and it'll independently check the numbers above against Elexon's public API.</div>
+      <textarea id="verify-prompt" class="verify-textarea" readonly rows="7"></textarea>
+      <button class="range-btn" id="copy-prompt-btn">Copy prompt</button>
+    </div>
+
+    <div class="chart-section">
       <h2 id="period-chart-title">Balancing cost by day, by fuel type</h2>
       <p id="period-chart-desc">Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.</p>
       <div style="position:relative; height:380px;">
@@ -243,21 +343,47 @@ let map = null;
 let mapMarkers = [];
 let currentRangeDays = 30;
 
+function sumDict(target, source) {
+  for (const [key, cost] of Object.entries(source || {})) {
+    target[key] = (target[key] || 0) + cost;
+  }
+}
+
 function sumRange(days) {
   const totals = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
   const volumes = { Wind: 0, Gas: 0, Interconnector: 0, Other: 0 };
-  const bySite = {};
+  const bySite = {}, bySiteUp = {}, bySiteDown = {};
   for (const d of days) {
     for (const b of buckets) {
       totals[b] += d.totals[b] || 0;
       volumes[b] += d.volumes[b] || 0;
     }
-    for (const [party, cost] of Object.entries(d.bySite || {})) {
-      bySite[party] = (bySite[party] || 0) + cost;
-    }
+    sumDict(bySite, d.bySite);
+    sumDict(bySiteUp, d.bySiteUp);
+    sumDict(bySiteDown, d.bySiteDown);
   }
   const grandTotal = buckets.reduce((s, b) => s + totals[b], 0);
-  return { totals, volumes, grandTotal, bySite };
+  return { totals, volumes, grandTotal, bySite, bySiteUp, bySiteDown };
+}
+
+function updateVerifyPrompt(fromDate, toDate, totals) {
+  const windWord = totals.Wind > 0 ? `${fmtGBP(totals.Wind)} paid to curtail wind` : `${fmtGBP(Math.abs(totals.Wind))} net credit from wind turn-down`;
+  const prompt = `I'm checking a claim from MyGridGB (mygridgb.co.uk/balancing-costs) about GB electricity balancing costs.
+
+Claim: from ${fromDate} to ${toDate}, UK Balancing Mechanism actions around gas plants cost ${fmtGBP(totals.Gas)}, versus ${windWord}.
+
+Please verify using Elexon's free public Insights API (no key needed):
+1. For each day in that range, and each of the 48 settlement periods, fetch:
+   https://data.elexon.co.uk/bmrs/api/v1/balancing/settlement/stack/all/offer/{date}/{period}
+   https://data.elexon.co.uk/bmrs/api/v1/balancing/settlement/stack/all/bid/{date}/{period}
+2. For every row, cost = volume (MWh) x finalPrice (£/MWh). Offer rows have positive volume (turn up); bid rows have negative volume (turn down).
+3. Match each row's "id" (BM Unit) to a fuel type via:
+   https://data.elexon.co.uk/bmrs/api/v1/reference/bmunits/all (the fuelType field) — Wind = WIND, Gas = CCGT + OCGT.
+4. Sum cost by fuel type across the date range and compare to the figures above.
+
+Does this roughly check out? A sample day or two is enough to sanity-check the method if fetching the full range is too slow.`;
+  const el = document.getElementById('verify-prompt');
+  if (el) el.value = prompt;
 }
 
 function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub) {
@@ -372,7 +498,7 @@ function render(rangeDays) {
 
   const allDays = historyData.days;
   const days = rangeDays > 0 ? allDays.slice(-rangeDays) : allDays;
-  const { totals, volumes, grandTotal, bySite } = sumRange(days);
+  const { totals, volumes, grandTotal, bySite, bySiteUp, bySiteDown } = sumRange(days);
 
   const startLabel = fmtDate(days[0].date);
   const endLabel = fmtDate(days[days.length - 1].date);
@@ -380,6 +506,7 @@ function render(rangeDays) {
   document.getElementById('demo-date-label').textContent = rangeLabel.replace(/&ndash;/, '–');
 
   renderHeadlineAndStats(`Over ${rangeLabel}`, totals, volumes, grandTotal, `${days.length} day${days.length === 1 ? '' : 's'}, all BM actions`);
+  updateVerifyPrompt(days[0].date, days[days.length - 1].date, totals);
 
   const labels = days.map(d => {
     const dt = new Date(d.date + 'T00:00:00Z');
@@ -394,6 +521,7 @@ function render(rangeDays) {
   updateBarChart(labels, datasets, days.length > 30 ? 15 : days.length);
   updateDonut(totals, grandTotal);
   renderMap(bySite);
+  renderPayPanels(bySiteUp, bySiteDown);
 }
 
 function renderToday() {
@@ -402,12 +530,13 @@ function renderToday() {
   document.getElementById('period-chart-title').textContent = 'Balancing cost over the last 24 hours, by settlement period';
   document.getElementById('period-chart-desc').textContent = "Every Balancing Mechanism bid and offer NESO has accepted in the trailing 24 hours, settlement period by settlement period, grouped by fuel type. Updates roughly every 30 minutes as new periods settle.";
 
-  const { totals, volumes, grandTotal, byPeriod, bySite, windowStart, windowEnd, generated } = todayData;
+  const { totals, volumes, grandTotal, byPeriod, bySite, bySiteUp, bySiteDown, windowStart, windowEnd, generated } = todayData;
   const generatedTime = new Date(generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   const fmtDT = iso => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   document.getElementById('demo-date-label').textContent = `Rolling 24 hours: ${fmtDT(windowStart)} \u2013 ${fmtDT(windowEnd)} (updated ${generatedTime} UK time)`;
 
   renderHeadlineAndStats('Over the last 24 hours', totals, volumes, grandTotal, `${byPeriod.length} of 48 periods &middot; updated ${generatedTime}`);
+  updateVerifyPrompt(byPeriod[0].date, byPeriod[byPeriod.length - 1].date, totals);
 
   const labels = byPeriod.map(p => {
     const d = new Date(p.startTime);
@@ -422,6 +551,7 @@ function renderToday() {
   updateBarChart(labels, datasets, 12);
   updateDonut(totals, grandTotal);
   renderMap(bySite);
+  renderPayPanels(bySiteUp, bySiteDown);
 }
 
 function renderMap(bySite) {
@@ -448,6 +578,64 @@ function renderMap(bySite) {
       .bindPopup(`<strong>${s.name}</strong><br>${s.type === 'Wind' ? 'Curtailment cost' : 'Balancing cost'}: ${fmtGBP(s.cost)}`);
     mapMarkers.push(marker);
   });
+}
+
+function matchAndRankSites(bySiteDir, maxItems) {
+  if (!siteLookup) return [];
+  return Object.entries(bySiteDir)
+    .map(([key, cost]) => ({ cost: Math.abs(cost), ...siteLookup[key] }))
+    .filter(s => s && s.lat != null)
+    .sort((a, b) => b.cost - a.cost)
+    .slice(0, maxItems);
+}
+
+function updatePayChart(canvasId, chartKey, items) {
+  const labels = items.map(s => s.name);
+  const data = items.map(s => s.cost);
+  const colors = items.map(s => COLORS[s.type]);
+  if (charts[chartKey]) {
+    charts[chartKey].data.labels = labels;
+    charts[chartKey].data.datasets[0].data = data;
+    charts[chartKey].data.datasets[0].backgroundColor = colors;
+    charts[chartKey].update();
+  } else {
+    charts[chartKey] = new Chart(document.getElementById(canvasId), {
+      type: 'bar',
+      data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            ticks: { color: themeColor('--muted'), callback: v => fmtGBP(v, { notation: 'compact' }) },
+            grid: { color: themeColor('--border') },
+          },
+          y: {
+            ticks: { color: themeColor('--text'), font: { size: 11.5 } },
+            grid: { display: false },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => ` ${fmtGBP(ctx.parsed.x)}` } },
+        },
+      },
+    });
+  }
+}
+
+function renderPayPanels(bySiteUp, bySiteDown) {
+  const downItems = matchAndRankSites(bySiteDown, 8);
+  const upItems = matchAndRankSites(bySiteUp, 8);
+
+  const downTotal = Object.values(bySiteDown).reduce((s, v) => s + Math.abs(v), 0);
+  const upTotal = Object.values(bySiteUp).reduce((s, v) => s + Math.abs(v), 0);
+  document.getElementById('turndown-total').textContent = fmtGBP(downTotal);
+  document.getElementById('turnup-total').textContent = fmtGBP(upTotal);
+
+  updatePayChart('turndown-chart', 'turndown', downItems);
+  updatePayChart('turnup-chart', 'turnup', upItems);
 }
 
 (async () => {
@@ -490,6 +678,20 @@ function renderMap(bySite) {
     btn.addEventListener('click', () => render(Number(btn.dataset.days)));
   });
 
+  const copyBtn = document.getElementById('copy-prompt-btn');
+  copyBtn.addEventListener('click', async () => {
+    const text = document.getElementById('verify-prompt').value;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      document.getElementById('verify-prompt').select();
+      document.execCommand('copy');
+    }
+    const original = copyBtn.textContent;
+    copyBtn.textContent = 'Copied!';
+    setTimeout(() => { copyBtn.textContent = original; }, 1800);
+  });
+
   const defaultRange = historyData.days.length >= 30 ? 30 : 0;
   render(defaultRange);
 })();
@@ -507,6 +709,13 @@ document.addEventListener('themechange', () => {
     charts.share.data.datasets[0].borderColor = surface;
     charts.share.update();
   }
+  ['turndown', 'turnup'].forEach(key => {
+    if (!charts[key]) return;
+    charts[key].options.scales.x.ticks.color = muted;
+    charts[key].options.scales.x.grid.color = border;
+    charts[key].options.scales.y.ticks.color = text;
+    charts[key].update();
+  });
 });
 </script>
 </body>
