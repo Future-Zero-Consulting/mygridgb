@@ -107,16 +107,6 @@
     .map-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
     .leaflet-popup-content-wrapper { background: var(--surface); color: var(--text); }
     .leaflet-popup-tip { background: var(--surface); }
-    .demo-banner {
-      background: var(--brand-bg);
-      border: 1px solid #a8cce4;
-      border-radius: var(--radius);
-      padding: 14px 18px;
-      font-size: 13.5px;
-      color: var(--text);
-      margin-bottom: 28px;
-    }
-    .demo-banner strong { color: var(--brand); }
 
     .arithmetic-block {
       margin: 18px 0 30px;
@@ -148,6 +138,11 @@
       color: var(--muted);
       font-size: 13.5px;
       margin-top: 4px;
+    }
+    .arith-detail {
+      color: var(--muted);
+      font-size: 13px;
+      margin: -2px 0 6px 26px;
     }
     .detail-line {
       color: var(--text);
@@ -227,6 +222,16 @@
     .detail-box p:last-child { margin-bottom: 0; }
     .detail-box strong { color: var(--brand); }
 
+    .page-intro-list {
+      color: var(--muted);
+      line-height: 1.6;
+      margin: -8px 0 24px;
+      padding-left: 22px;
+    }
+    .page-intro-list li { margin-bottom: 8px; }
+    .page-intro-list li:last-child { margin-bottom: 0; }
+    .page-intro-list strong { color: var(--text); }
+
     .range-picker {
       display: flex;
       gap: 8px;
@@ -293,10 +298,14 @@
   <main>
     <h1 class="page-title">Balancing Costs</h1>
     <p class="page-intro">Keeping the grid balanced second by second &mdash; paying generators to ramp up or down &mdash; costs money, and it shows up on every bill as part of Balancing Services Use of System (BSUoS) charges. Wind curtailment payments get most of the headlines. This page uses the same public Balancing Mechanism data NESO itself is settled against to show where the money actually goes.</p>
+    <p class="page-intro">We need to balance the grid second by second for three main reasons:</p>
+    <ul class="page-intro-list">
+      <li><strong>Grid constraints</strong> &mdash; the transmission network can't always move power from where it's generated to where it's needed, so generators on the wrong side of a bottleneck get turned down (or up).</li>
+      <li><strong>Forecasting errors</strong> &mdash; wind and demand forecasts are never perfect, so actual generation and consumption drift from what was planned.</li>
+      <li><strong>Unplanned outages</strong> &mdash; power stations sometimes trip offline unexpectedly, and other generators have to be instructed to cover the shortfall.</li>
+    </ul>
 
-    <div class="demo-banner">
-      <strong>Worked example, early version.</strong> The numbers below are real, fully-sourced calculations from Elexon's public Balancing Mechanism data (see methodology below), backfilled for <strong id="demo-date-label">a rolling recent period</strong> and updated daily. Coverage will keep growing from here.
-    </div>
+    <span id="demo-date-label" style="display:none"></span>
 
     <div class="range-picker" id="range-picker">
       <button class="range-btn" id="today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
@@ -545,24 +554,38 @@ function renderHeadlineAndStats(leadIn, totals, volumes, grandTotal, totalSub, t
       `<p>Turning wind farms down didn't add to that bill &mdash; it actually saved <strong>${fmtGBPShort(Math.abs(totals.Wind))}</strong> overall.</p>`;
 
   // Net cost per fuel type (turn-up cashflow + turn-down cashflow combined) --
-  // simpler and more honest than splitting by direction: a fuel type can net
-  // a credit (money back) rather than a cost if enough of its accepted bids
-  // cleared at negative prices, and this shows that plainly per fuel rather
-  // than implying the whole "turned down" side was a flat saving.
-  const rows = fineBuckets
-    .map(b => [b, (totalsUpFine[b] || 0) + (totalsDownFine[b] || 0)])
-    .filter(([, v]) => Math.abs(v) > 10000)
-    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  // simpler and more honest than splitting by direction. A fuel type can net
+  // a credit (money back) if its turn-down bids clear at negative prices on
+  // balance -- the normal case for wind curtailment bids, which are usually
+  // priced below zero. Always show the turn-down component alongside the net
+  // figure so a credit isn't just asserted, it's shown where it came from.
+  const entries = fineBuckets
+    .map(b => [b, totalsUpFine[b] || 0, totalsDownFine[b] || 0])
+    .filter(([, up, down]) => Math.abs(up) > 10000 || Math.abs(down) > 10000);
+  entries.sort((a, b) => Math.abs(b[1] + b[2]) - Math.abs(a[1] + a[2]));
 
-  const rowsHTML = rows.map(([b, v]) => {
-    const isCredit = v < 0;
-    return `<div class="arith-row"><span class="sign ${isCredit ? 'sign-minus' : 'sign-plus'}">${isCredit ? '&minus;' : '+'}</span> <span>${fmtGBPShort(Math.abs(v))} ${isCredit ? 'credit from' : 'paid to'} ${FINE_LABELS[b]}</span></div>`;
+  let anyCredit = false;
+  const rowsHTML = entries.map(([b, up, down]) => {
+    const net = up + down;
+    const isCredit = net < 0;
+    if (isCredit) anyCredit = true;
+    const parts = [];
+    if (Math.abs(up) > 10000) parts.push(`${fmtGBPShort(up)} paid to produce more`);
+    if (Math.abs(down) > 10000) {
+      parts.push(down < 0
+        ? `${fmtGBPShort(Math.abs(down))} credited back for producing less`
+        : `${fmtGBPShort(down)} paid to produce less`);
+    }
+    return `
+      <div class="arith-row"><span class="sign ${isCredit ? 'sign-minus' : 'sign-plus'}">${isCredit ? '&minus;' : '+'}</span> <span>${fmtGBPShort(Math.abs(net))} net ${isCredit ? 'credit from' : 'cost from'} ${FINE_LABELS[b]}</span></div>
+      <div class="arith-detail">${parts.join(' &middot; ')}</div>`;
   }).join('');
 
   document.getElementById('total-breakdown').innerHTML = `
     ${rowsHTML}
     <div class="arith-row total"><span class="sign">=</span> <span>${fmtGBPShort(grandTotal)} total cost to balance the grid</span></div>
-    <div class="arithmetic-sub">${totalSub}</div>`;
+    <div class="arithmetic-sub">${totalSub}</div>
+    ${anyCredit ? '<div class="arithmetic-sub">A credit means that fuel type\u2019s accepted turn-down bids priced in below zero on balance &mdash; normal for wind curtailment, whose bids are usually priced below zero, so the system is credited rather than billed.</div>' : ''}`;
 }
 
 function updateBarChart(labels, datasets, maxTicksLimit) {
