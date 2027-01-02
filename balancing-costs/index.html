@@ -318,6 +318,17 @@
     }
     .view-tab:hover { color: var(--text); }
     .view-tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+    .map-energy-row { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+    .map-col { flex: 2 1 420px; }
+    .energy-col {
+      flex: 1 1 260px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+    }
+    .energy-col h2 { margin-top: 0; }
+    .range-picker-repeat { margin-top: -4px; }
     .view-panel { display: none; }
     .view-panel.active { display: block; }
   </style>
@@ -338,7 +349,7 @@
     <span id="demo-date-label" style="display:none"></span>
 
     <div class="range-picker" id="range-picker">
-      <button class="range-btn" id="today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
+      <button class="range-btn today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
       <button class="range-btn" data-days="7">7 days</button>
       <button class="range-btn" data-days="30">30 days</button>
       <button class="range-btn" data-days="90">90 days</button>
@@ -353,11 +364,16 @@
       <div class="arithmetic-block" id="total-breakdown"></div>
     </div>
     <div class="chart-section">
+      <div class="range-picker range-picker-repeat">
+        <button class="range-btn today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
+        <button class="range-btn" data-days="7">7 days</button>
+        <button class="range-btn" data-days="30">30 days</button>
+        <button class="range-btn" data-days="90">90 days</button>
+        <button class="range-btn" data-days="0">All</button>
+      </div>
       <div class="view-tabs" id="view-tabs">
         <button type="button" class="view-tab active" data-view="paid">Who got paid</button>
         <button type="button" class="view-tab" data-view="byday">By settlement period</button>
-        <button type="button" class="view-tab" data-view="map">Map</button>
-        <button type="button" class="view-tab" data-view="energy">Energy lost</button>
       </div>
 
       <div class="view-panel active" id="panel-paid">
@@ -403,22 +419,34 @@
             data-share-filename="mygridgb-balancing-costs-period"></canvas>
         </div>
       </div>
+    </div>
 
-      <div class="view-panel" id="panel-map">
-        <p>Grid regions shaded by balancing cost &mdash; solid regions are the 14 real GB electricity distribution (DNO) licence areas from NESO's own GIS boundaries; dashed regions are approximate offshore sea areas (not an official zone standard, since offshore wind has none) grouping wind farms by the nearest stretch of coast. Click a region to see the individual gas plants and wind farms behind its cost.</p>
-        <div class="map-wrap">
-          <div id="site-map"></div>
-          <button type="button" class="zone-back-btn" id="zone-back-btn">&larr; All zones</button>
-        </div>
-        <div class="map-legend">
-          <span><span class="cost-gradient-bar"></span>Lower cost &rarr; higher cost (dot size and colour both reflect balancing cost at that site)</span>
-        </div>
-        <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative.</p>
+    <div class="chart-section" id="map-section">
+      <h2>Map</h2>
+      <div class="range-picker range-picker-repeat">
+        <button class="range-btn today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
+        <button class="range-btn" data-days="7">7 days</button>
+        <button class="range-btn" data-days="30">30 days</button>
+        <button class="range-btn" data-days="90">90 days</button>
+        <button class="range-btn" data-days="0">All</button>
       </div>
-
-      <div class="view-panel" id="panel-energy">
-        <p>Wind farms that get turned down don't just lose out &mdash; the grid usually has to replace that missing generation with something else, typically gas.</p>
-        <p class="detail-line" id="wind-share-line"></p>
+      <div class="map-energy-row">
+        <div class="map-col">
+          <p>Grid regions shaded by balancing cost &mdash; solid regions are the 14 real GB electricity distribution (DNO) licence areas from NESO's own GIS boundaries; dashed regions are approximate offshore sea areas (not an official zone standard, since offshore wind has none) grouping wind farms by the nearest stretch of coast. Click a region to see the individual gas plants and wind farms behind its cost.</p>
+          <div class="map-wrap">
+            <div id="site-map"></div>
+            <button type="button" class="zone-back-btn" id="zone-back-btn">&larr; All zones</button>
+          </div>
+          <div class="map-legend">
+            <span><span class="cost-gradient-bar"></span>Lower cost &rarr; higher cost (dot size and colour both reflect balancing cost at that site)</span>
+          </div>
+          <p class="data-note">Site coordinates are approximate plant locations, identified by hand from the generator names in Elexon's BMU register and cross-checked against the <a href="https://datasets.wri.org/dataset/globalpowerplantdatabase" target="_blank">Global Power Plant Database</a> (WRI). Covers the largest named gas and wind contributors only, not every accepted bid or offer &mdash; treat positions as indicative.</p>
+        </div>
+        <div class="energy-col" id="panel-energy">
+          <h2>Energy lost</h2>
+          <p>Wind farms that get turned down don't just lose out &mdash; the grid usually has to replace that missing generation with something else, typically gas.</p>
+          <p class="detail-line" id="wind-share-line"></p>
+        </div>
       </div>
     </div>
 
@@ -1087,13 +1115,14 @@ function renderPayPanels(bySiteUp, bySiteDown) {
 
   document.getElementById('zone-back-btn').addEventListener('click', showZoneOverview);
 
-  const todayBtn = document.getElementById('today-btn');
-  if (todayData && todayData.byPeriod && todayData.byPeriod.length) {
-    todayBtn.addEventListener('click', renderToday);
-  } else {
-    todayBtn.disabled = true;
-    todayBtn.title = 'Live data not available right now';
-  }
+  document.querySelectorAll('.today-btn').forEach(todayBtn => {
+    if (todayData && todayData.byPeriod && todayData.byPeriod.length) {
+      todayBtn.addEventListener('click', renderToday);
+    } else {
+      todayBtn.disabled = true;
+      todayBtn.title = 'Live data not available right now';
+    }
+  });
 
   document.querySelectorAll('.range-btn[data-days]').forEach(btn => {
     if (btn.dataset.days === 'live') return;
@@ -1110,8 +1139,6 @@ function renderPayPanels(bySiteUp, bySiteDown) {
           if (charts.turnup) charts.turnup.resize();
         } else if (tab.dataset.view === 'byday') {
           if (charts.period) charts.period.resize();
-        } else if (tab.dataset.view === 'map') {
-          if (map) map.invalidateSize();
         }
       });
     });
