@@ -261,8 +261,8 @@
     }
     .range-btn:hover { border-color: var(--brand); }
     .range-btn.active {
-      background: var(--brand);
-      border-color: var(--brand);
+      background: var(--brand-solid);
+      border-color: var(--brand-solid);
       color: #fff;
     }
     .range-btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -280,26 +280,6 @@
       0%, 100% { opacity: 1; }
       50% { opacity: 0.35; }
     }
-    .view-tabs {
-      display: flex;
-      gap: 4px;
-      margin-bottom: 20px;
-      border-bottom: 1px solid var(--border);
-    }
-    .view-tab {
-      border: none;
-      background: none;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      padding: 10px 16px;
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      margin-bottom: -1px;
-    }
-    .view-tab:hover { color: var(--text); }
-    .view-tab.active { color: var(--brand); border-bottom-color: var(--brand); }
     .map-energy-row { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
     .map-col { flex: 2 1 420px; }
     .energy-col {
@@ -320,8 +300,6 @@
       margin-bottom: 8px;
     }
     .range-picker-repeat { margin-top: -4px; }
-    .view-panel { display: none; }
-    .view-panel.active { display: block; }
   </style>
 </head>
 <body>
@@ -362,12 +340,8 @@
         <button class="range-btn" data-days="90">90 days</button>
         <button class="range-btn" data-days="0">All</button>
       </div>
-      <div class="view-tabs" id="view-tabs">
-        <button type="button" class="view-tab active" data-view="paid">Who got paid</button>
-        <button type="button" class="view-tab" data-view="byday">By settlement period</button>
-      </div>
-
-      <div class="view-panel active" id="panel-paid">
+      <h2>Who got paid</h2>
+      <div id="panel-paid">
         <p>On the left, the named gas plants and wind farms paid to produce <strong>less</strong> &mdash; mostly wind curtailment. On the right, who got paid to produce <strong>more</strong> &mdash; overwhelmingly gas.</p>
         <div class="pay-grid">
           <div class="pay-col">
@@ -394,18 +368,6 @@
           </div>
         </div>
         <div id="pay-share-container"></div>
-      </div>
-
-      <div class="view-panel" id="panel-byday">
-        <h2 id="period-chart-title">Balancing cost by day, by fuel type</h2>
-        <p id="period-chart-desc">Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.</p>
-        <div style="position:relative; height:380px;">
-          <canvas id="period-chart" data-share
-            data-share-title="GB balancing cost by day"
-            data-share-subtitle="Accepted BM bid/offer cashflow by fuel type"
-            data-share-source="Source: Elexon Insights BMRS API"
-            data-share-filename="mygridgb-balancing-costs-period"></canvas>
-        </div>
       </div>
     </div>
 
@@ -443,6 +405,27 @@
       </div>
     </div>
 
+    <div class="chart-section" id="byday-section">
+      <div class="range-picker range-picker-repeat">
+        <button class="range-btn today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
+        <button class="range-btn" data-days="7">7 days</button>
+        <button class="range-btn" data-days="30">30 days</button>
+        <button class="range-btn" data-days="90">90 days</button>
+        <button class="range-btn" data-days="0">All</button>
+      </div>
+      <div id="panel-byday">
+        <h2 id="period-chart-title">Balancing cost by day, by fuel type</h2>
+        <p id="period-chart-desc">Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.</p>
+        <div style="position:relative; height:380px;">
+          <canvas id="period-chart" data-share
+            data-share-title="GB balancing cost by day"
+            data-share-subtitle="Accepted BM bid/offer cashflow by fuel type"
+            data-share-source="Source: Elexon Insights BMRS API"
+            data-share-filename="mygridgb-balancing-costs-period"></canvas>
+        </div>
+      </div>
+    </div>
+
     <div class="chart-section" id="savings-section">
       <h2>Possible saving with a bigger grid</h2>
       <p id="savings-intro"></p>
@@ -460,7 +443,7 @@
       <ul class="assump">
         <li>Source: Elexon Insights' <strong>balancing/settlement/stack</strong> (ISPSTACK) dataset &mdash; every accepted bid and offer for all 48 settlement periods of the day.</li>
         <li>Cost for each acceptance = <strong>accepted volume (MWh) &times; final accepted price (&pound;/MWh)</strong>. Offer volumes are positive (a generator turning <strong>up</strong>); bid volumes are negative (a generator turning <strong>down</strong>).</li>
-        <li>Each Balancing Mechanism Unit is matched to a fuel type using Elexon's own BMU reference list, then grouped into <strong>Wind</strong>, <strong>Gas</strong> (CCGT + OCGT), <strong>Interconnector</strong>, and <strong>Other</strong> (nuclear, coal, biomass, hydro, pumped storage and anything unmapped).</li>
+        <li>Each Balancing Mechanism Unit is matched to a fuel type using Elexon's own BMU reference list, then grouped into <strong>Gas</strong> (CCGT + OCGT), <strong>Wind</strong>, <strong>Hydro</strong>, <strong>Solar</strong> (Elexon has no solar fuel type, so these are matched by generator name instead), <strong>Biomass</strong>, <strong>Storage</strong> (pumped hydro), <strong>Interconnector</strong>, and <strong>Other</strong> (nuclear, oil and anything unmapped). Hydro and solar are shown combined as "other renewables" alongside wind.</li>
         <li>This covers Balancing Mechanism actions only &mdash; it excludes the smaller "non-BM" balancing services (e.g. STOR, reserve contracts), which NESO reports separately.</li>
         <li>Figures update once a day. History currently goes back as far as the backfilled period shown by the "All" button &mdash; it will keep growing day by day.</li>
       </ul>
@@ -627,11 +610,11 @@ function sumRange(days) {
   return { totals, volumes, volumesUp, volumesDown, totalsUpFine, totalsDownFine, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, generationTotalMWh, turnUpTotal, turnDownTotal };
 }
 
-function updateVerifyPrompt(fromDate, toDate, totals) {
+function updateVerifyPrompt(fromDate, toDate, totals, grandTotal) {
   const windWord = totals.Wind > 0 ? `${fmtGBP(totals.Wind)} paid to curtail wind` : `${fmtGBP(Math.abs(totals.Wind))} net credit from wind turn-down`;
   const prompt = `I'm checking a claim from MyGridGB (mygridgb.co.uk/balancing-costs) about GB electricity balancing costs.
 
-Claim: from ${fromDate} to ${toDate}, UK Balancing Mechanism actions around gas plants cost ${fmtGBP(totals.Gas)}, versus ${windWord}.
+Claim: from ${fromDate} to ${toDate}, it cost ${fmtGBP(grandTotal)} total to balance the GB grid. Of that, gas power stations cost ${fmtGBP(totals.Gas)}, versus ${windWord}.
 
 Please verify using Elexon's free public Insights API (no key needed):
 1. For each day in that range, and each of the 48 settlement periods, fetch:
@@ -639,8 +622,8 @@ Please verify using Elexon's free public Insights API (no key needed):
    https://data.elexon.co.uk/bmrs/api/v1/balancing/settlement/stack/all/bid/{date}/{period}
 2. For every row, cost = volume (MWh) x finalPrice (£/MWh). Offer rows have positive volume (turn up); bid rows have negative volume (turn down).
 3. Match each row's "id" (BM Unit) to a fuel type via:
-   https://data.elexon.co.uk/bmrs/api/v1/reference/bmunits/all (the fuelType field) — Wind = WIND, Gas = CCGT + OCGT.
-4. Sum cost by fuel type across the date range and compare to the figures above.
+   https://data.elexon.co.uk/bmrs/api/v1/reference/bmunits/all (the fuelType field) — Wind = WIND, Gas = CCGT + OCGT. (Solar has no fuelType of its own in this dataset — it shows up as OTHER or blank, and has to be matched by generator name instead, e.g. "...SOLAR..." in bmUnitName.)
+4. Sum cost by fuel type across the date range, and sum all fuel types together for the grand total, and compare to the figures above.
 
 Does this roughly check out? A sample day or two is enough to sanity-check the method if fetching the full range is too slow.`;
   const el = document.getElementById('verify-prompt');
@@ -781,7 +764,7 @@ function render(rangeDays) {
   document.getElementById('demo-date-label').textContent = rangeLabel.replace(/&ndash;/, '–');
 
   renderHeadlineAndStats(`Over ${rangeLabel}`, totals, volumes, grandTotal, `${days.length} day${days.length === 1 ? '' : 's'}, all BM actions`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine, generationTotalMWh);
-  updateVerifyPrompt(days[0].date, days[days.length - 1].date, totals);
+  updateVerifyPrompt(days[0].date, days[days.length - 1].date, totals, grandTotal);
 
   const allPeriods = combineByPeriod(days);
   const multiDay = days.length > 1;
@@ -812,7 +795,7 @@ function renderToday() {
   const turnUpTotal = buckets.reduce((s, b) => s + (totalsUp[b] || 0), 0);
   const turnDownTotal = buckets.reduce((s, b) => s + (totalsDown[b] || 0), 0);
   renderHeadlineAndStats('Over the last 24 hours', totals, volumes, grandTotal, `${byPeriod.length} of 48 periods &middot; updated ${generatedTime}`, turnUpTotal, turnDownTotal, totalsUpFine, totalsDownFine, generationTotalMWh);
-  updateVerifyPrompt(byPeriod[0].date, byPeriod[byPeriod.length - 1].date, totals);
+  updateVerifyPrompt(byPeriod[0].date, byPeriod[byPeriod.length - 1].date, totals, grandTotal);
 
   const labels = byPeriod.map(p => periodLabel(p, false));
   const datasets = buckets.map(b => ({
@@ -934,7 +917,7 @@ function renderLowCarbonChart(beforePct, afterPct) {
   const wrap = document.getElementById('lowcarbon-chart-wrap');
   if (beforePct == null) { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
-  const labels = ['As it happened', 'With a bigger grid'];
+  const labels = ['As it happened', 'With a better grid (est)'];
   const data = [beforePct, afterPct];
   const colors = [themeColor('--muted'), '#0d9e6e'];
   if (charts.lowcarbon) {
@@ -956,7 +939,7 @@ function renderLowCarbonChart(beforePct, afterPct) {
           y: {
             min: 0,
             max: 100,
-            ticks: { color: themeColor('--muted'), stepSize: 20, callback: v => v + '%' },
+            ticks: { color: themeColor('--muted'), stepSize: 10, callback: v => v + '%' },
             grid: { color: themeColor('--border') },
             border: { display: false },
           },
@@ -966,6 +949,22 @@ function renderLowCarbonChart(beforePct, afterPct) {
           tooltip: { callbacks: { label: ctx => ` ${fmtPct(ctx.parsed.y)}% low-carbon` } },
         },
       },
+      plugins: [{
+        id: 'lowcarbon-bar-labels',
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          const meta = chart.getDatasetMeta(0);
+          ctx.save();
+          ctx.font = '600 13px ' + getComputedStyle(chart.canvas).fontFamily;
+          ctx.fillStyle = themeColor('--text');
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          meta.data.forEach((bar, i) => {
+            ctx.fillText(`${fmtPct(chart.data.datasets[0].data[i])}%`, bar.x, bar.y - 6);
+          });
+          ctx.restore();
+        },
+      }],
     });
   }
 }
@@ -1093,21 +1092,6 @@ function renderPayPanels(bySiteUp, bySiteDown) {
   document.querySelectorAll('.range-btn[data-days]').forEach(btn => {
     if (btn.dataset.days === 'live') return;
     btn.addEventListener('click', () => render(Number(btn.dataset.days)));
-  });
-
-  document.querySelectorAll('.view-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.view-tab').forEach(t => t.classList.toggle('active', t === tab));
-      document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tab.dataset.view}`));
-      requestAnimationFrame(() => {
-        if (tab.dataset.view === 'paid') {
-          if (charts.turndown) charts.turndown.resize();
-          if (charts.turnup) charts.turnup.resize();
-        } else if (tab.dataset.view === 'byday') {
-          if (charts.period) charts.period.resize();
-        }
-      });
-    });
   });
 
   const copyBtn = document.getElementById('copy-prompt-btn');

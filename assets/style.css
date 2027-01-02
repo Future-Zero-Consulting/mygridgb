@@ -15,7 +15,7 @@
   --border:       #EBEBEB;
   --bg:           #FAFAFA;
   --surface:      #FFFFFF;
-  --tile-bg:      #F3F6FA;
+  --tile-bg:      #EAF1FA;
   --nav-bg:       #0d1f35;
   --overlay:      rgba(255,255,255,.88);
   --bad:          #ef4444;
@@ -50,7 +50,7 @@
     --border:       #223349;
     --bg:           #0B1420;
     --surface:      #101C2B;
-    --tile-bg:      #182840;
+    --tile-bg:      #20385C;
     --overlay:      rgba(16,28,43,.88);
     --bad:          #f87171;
     --chart-bar-strong: #94a3b8;
@@ -69,7 +69,7 @@
   --border:       #223349;
   --bg:           #0B1420;
   --surface:      #101C2B;
-  --tile-bg:      #182840;
+  --tile-bg:      #20385C;
   --overlay:      rgba(16,28,43,.88);
   --bad:          #f87171;
   --chart-bar-strong: #94a3b8;
