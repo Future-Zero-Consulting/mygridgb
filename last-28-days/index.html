@@ -5,18 +5,18 @@
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Electricity Explorer - MyGridGB</title>
-  <meta name="description" content="Explore British electricity generation and carbon intensity - recent hourly data, any past month or year, and multi-year trends.">
+  <meta name="description" content="Explore British electricity generation and carbon intensity over any period from the last 48 hours up to a year, plus multi-year trends.">
   <!-- Open Graph -->
   <meta property="og:type"        content="website">
   <meta property="og:url"         content="https://www.mygridgb.co.uk/last-28-days/">
   <meta property="og:title"       content="Electricity Explorer - MyGridGB">
-  <meta property="og:description" content="Explore British electricity generation and carbon intensity - recent hourly data, any past month or year, and multi-year trends.">
+  <meta property="og:description" content="Explore British electricity generation and carbon intensity over any period from the last 48 hours up to a year, plus multi-year trends.">
   <meta property="og:image"       content="https://www.mygridgb.co.uk/images/mygridgb-logo.png">
   <!-- Twitter Card -->
   <meta name="twitter:card"        content="summary">
   <meta name="twitter:site"        content="@mygridgb">
   <meta name="twitter:title"       content="Electricity Explorer - MyGridGB">
-  <meta name="twitter:description" content="Explore British electricity generation and carbon intensity - recent hourly data, any past month or year, and multi-year trends.">
+  <meta name="twitter:description" content="Explore British electricity generation and carbon intensity over any period from the last 48 hours up to a year, plus multi-year trends.">
   <meta name="twitter:image"       content="https://www.mygridgb.co.uk/images/mygridgb-logo.png">
   <link rel="canonical" href="https://www.mygridgb.co.uk/last-28-days/">
   <link rel="stylesheet" href="../assets/style.css">
@@ -26,51 +26,107 @@
   <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-treemap@3.0.0/dist/chartjs-chart-treemap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
   <style>
-    .mode-tabs {
+    .range-picker {
       display: flex;
-      gap: 26px;
-      margin-bottom: 26px;
-      border-bottom: 1px solid var(--border);
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-    }
-    .mode-tabs::-webkit-scrollbar { display: none; }
-    .mode-tab {
-      flex: none;
-      padding: 4px 2px 12px;
-      border: none;
-      border-bottom: 2px solid transparent;
-      background: none;
-      color: var(--muted);
-      font-family: 'DM Sans', system-ui, Arial, sans-serif;
-      font-size: 14px;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: color .15s, border-color .15s;
-    }
-    .mode-tab:hover  { color: var(--text); }
-    .mode-tab.active { color: var(--brand); border-bottom-color: var(--brand); }
-    .mode-pane { display: none; }
-    .mode-pane.active { display: block; }
-    .chart-section { margin-bottom: 44px; }
-    .snap-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px 16px;
+      gap: 8px;
       margin-bottom: 20px;
+      flex-wrap: wrap;
     }
-    .snap-controls select {
+    .range-btn {
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
       border-radius: 999px;
-      padding: 6px 14px;
+      padding: 6px 16px;
       font-size: 13px;
       font-family: inherit;
       cursor: pointer;
+    }
+    .range-btn:hover { border-color: var(--brand); }
+    .range-btn.active {
+      background: var(--brand-solid);
+      border-color: var(--brand-solid);
+      color: #fff;
+    }
+    .sticky-bar {
+      position: sticky;
+      top: var(--nav-height);
+      z-index: 900;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      margin: 0 -44px 24px;
+      padding: 12px 44px;
+    }
+    .sticky-bar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+    }
+    .section-tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      min-width: 0;
+    }
+    .section-tabs::-webkit-scrollbar { display: none; }
+    .section-tab {
+      flex: none;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .section-tab:hover { color: var(--text); text-decoration: none; }
+    .section-tab.active { color: var(--brand-solid); background: var(--tile-bg); }
+    :root:not([data-theme="light"]) .section-tab.active { color: #fff; }
+    .sticky-bar .range-picker {
+      margin-bottom: 0;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+      min-width: 0;
+    }
+    .sticky-bar .range-picker::-webkit-scrollbar { display: none; }
+    .sticky-bar .range-btn, .sticky-bar .date-range-inputs { flex: none; }
+    .date-range-inputs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 8px;
+    }
+    .date-range-inputs input[type="date"] {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      color-scheme: light dark;
+    }
+    .date-range-inputs span { color: var(--muted); font-size: 13px; }
+    @media (max-width: 760px) {
+      .sticky-bar { margin: 0 -22px 20px; padding: 10px 22px; }
+      .sticky-bar-inner { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+      .date-range-inputs { margin-left: 0; }
+    }
+    #summary-section, #mix-section, #generation-section, #carbon-section, #losses-section, #trends-section {
+      scroll-margin-top: calc(var(--nav-height) + 70px);
+    }
+    .chart-section { margin-bottom: 44px; }
+    .resolution-note {
+      font-size: 13px;
+      color: var(--muted);
+      margin: -8px 0 20px;
     }
   </style>
 </head>
@@ -78,159 +134,123 @@
 <div class="page-wrap">
   <main>
     <h1 class="page-title">Electricity Explorer</h1>
-    <p class="page-intro">British electricity generation and carbon intensity, from the last 28 hours-by-hour to any past month, year, or multi-year trend. Data sources: MyGridGB, Elexon Portal, Sheffield University.</p>
+    <p class="page-intro">British electricity generation and carbon intensity, from the last 48 hours up to a year ago, plus longer-term trends. Data sources: MyGridGB, Elexon Portal, Sheffield University.</p>
 
-    <div class="mode-tabs" id="mode-tabs" role="tablist">
-      <button class="mode-tab active" data-mode="recent" role="tab" aria-selected="true">Recent (hourly)</button>
-      <button class="mode-tab" data-mode="snapshot" role="tab" aria-selected="false">Month / Year</button>
-      <button class="mode-tab" data-mode="trends" role="tab" aria-selected="false">Trends</button>
-    </div>
-
-    <!-- ══════════════════ RECENT (hourly, last 28 days) ══════════════════ -->
-    <div class="mode-pane active" id="mode-recent">
-      <!-- At a glance -->
-      <div class="stat-strip">
-        <div class="stat-card" id="l28-lowcarbon-card">
-          <div class="stat-label">Low Carbon</div>
-          <div class="stat-num"><span id="l28-stat-lowcarbon">&mdash;</span><span class="stat-unit">%</span></div>
+    <div class="sticky-bar">
+      <div class="sticky-bar-inner">
+        <nav class="section-tabs" id="section-tabs">
+          <a href="#summary-section" class="section-tab active" data-section="summary-section">Summary</a>
+          <a href="#mix-section" class="section-tab" data-section="mix-section">Mix</a>
+          <a href="#generation-section" class="section-tab" data-section="generation-section">Generation</a>
+          <a href="#carbon-section" class="section-tab" data-section="carbon-section">Carbon</a>
+          <a href="#losses-section" class="section-tab" data-section="losses-section">Losses</a>
+          <a href="#trends-section" class="section-tab" data-section="trends-section">Trends</a>
+        </nav>
+        <div class="range-picker" id="range-picker">
+          <button class="range-btn" data-days="2">48 hrs</button>
+          <button class="range-btn" data-days="7">7 days</button>
+          <button class="range-btn active" data-days="28">28 days</button>
+          <button class="range-btn" data-days="90">3 months</button>
+          <button class="range-btn" data-days="365">12 months</button>
+          <div class="date-range-inputs">
+            <input type="date" id="date-from" aria-label="From date">
+            <span>&ndash;</span>
+            <input type="date" id="date-to" aria-label="To date">
+          </div>
         </div>
-        <div class="stat-card" id="l28-generation-card">
-          <div class="stat-label">Generation</div>
-          <div class="stat-num"><span id="l28-stat-generation">&mdash;</span><span class="stat-unit">TWh</span></div>
-        </div>
-        <div class="stat-card" id="l28-independence-card">
-          <div class="stat-label">Electricity Independence</div>
-          <div class="stat-num"><span id="l28-stat-independence">&mdash;</span><span class="stat-unit">%</span></div>
-        </div>
-        <div class="stat-card" id="l28-carbon-card">
-          <div class="stat-label">Carbon Intensity</div>
-          <div class="stat-num"><span id="l28-stat-carbon">&mdash;</span><span class="stat-unit">gCO₂/kWh</span></div>
-        </div>
-      </div>
-
-      <h2 class="section-h2" style="margin-top:24px;">Generation mix share</h2>
-      <p class="section-p">Each tile shows the average contribution of a fuel type to British electricity over the last 28 days, sized by its share of the mix. In windy periods, renewables dominate; gas and nuclear fill the gaps when weather-dependent generation is low.</p>
-      <div style="position:relative; height:420px;">
-        <div class="chart-loading" id="r28-treemap-chart-loading"></div>
-        <canvas id="r28-treemap-chart" data-share
-          data-share-title="GB generation mix, last 28 days"
-          data-share-subtitle="Share of electricity by source"
-          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-          data-share-filename="mygridgb-generation-mix-28d"></canvas>
-      </div>
-
-      <h2 class="section-h2" style="margin-top:32px;">Hourly electricity generation</h2>
-      <p class="section-p" style="margin-bottom:20px;">Hourly generation across the last 28 days, showing how the electricity mix shifts through the day and across weather patterns. Solar peaks sharply around midday in bright weather. Wind can supply the majority of demand for sustained periods, then drop to near zero as weather fronts pass - these fluctuations drive the need for flexible backup from gas and storage.</p>
-      <div class="filter-bar" id="r28-gen-filter">
-        <span class="filter-bar-label">Show:</span>
-        <button class="filter-btn active" data-hours="0">All data</button>
-        <button class="filter-btn" data-hours="168">Last 7 days</button>
-        <button class="filter-btn" data-hours="48">Last 48 hrs</button>
-      </div>
-      <div style="position:relative; height:400px;">
-        <div class="chart-loading" id="r28-gen-chart-loading"></div>
-        <canvas id="r28-gen-chart" data-share
-          data-share-title="GB electricity generation, last 28 days"
-          data-share-subtitle="Hourly generation by source"
-          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-          data-share-filename="mygridgb-generation-28d"></canvas>
-      </div>
-
-      <h2 class="section-h2">Carbon intensity</h2>
-      <p class="section-p" style="margin-bottom:20px;">Hourly carbon intensity of British electricity over the last 28 days (gCO₂eq/kWh). The red line marks the 2030 clean power target of 100 gCO₂eq/kWh. Intensity falls when renewables are generating strongly and rises when gas fills a larger share of demand.</p>
-      <div style="position:relative; height:320px;">
-        <div class="chart-loading" id="r28-carbon-intensity-chart-loading"></div>
-        <canvas id="r28-carbon-intensity-chart" data-share
-          data-share-title="GB electricity carbon intensity, last 28 days"
-          data-share-subtitle="Grams of CO2 per kWh"
-          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-          data-share-filename="mygridgb-carbon-intensity-28d"></canvas>
-      </div>
-
-      <h2 class="section-h2">Conversion &amp; grid losses</h2>
-      <p class="section-p" style="margin-bottom:20px;">Not all energy becomes electricity. Gas turbines convert around 57% of fuel into power; nuclear reactors around 35%; biomass stations around 39%. The rest escapes as waste heat. A further 6% is lost in transmission once electricity reaches the grid. The diagram shows total TWh over the last 28 days - every unit of energy from source to delivered electricity.</p>
-      <div style="position:relative; height:500px; width:100%;">
-        <div class="chart-loading" id="r28-sankey-chart-loading"></div>
-        <div id="r28-sankey-chart" style="height:100%; width:100%;"></div>
       </div>
     </div>
 
-    <!-- ══════════════════ MONTH / YEAR (single-period snapshot) ══════════════════ -->
-    <div class="mode-pane" id="mode-snapshot">
-      <p class="page-intro">Pick any past month or calendar year to see that period's generation mix, headline stats, and conversion &amp; grid losses.</p>
-
-      <div class="snap-controls">
-        <div class="filter-bar" id="snap-period-toggle" style="margin-bottom:0;">
-          <button class="filter-btn active" data-period="month">Month</button>
-          <button class="filter-btn" data-period="year">Year</button>
-        </div>
-        <select id="snap-month-select" aria-label="Choose a month"></select>
-        <select id="snap-year-select" aria-label="Choose a year" style="display:none"></select>
-      </div>
-
+    <div id="summary-section">
+      <p class="resolution-note" id="exp-resolution-note">&nbsp;</p>
       <div class="stat-strip">
-        <div class="stat-card" id="snap-lowcarbon-card">
+        <div class="stat-card" id="exp-lowcarbon-card">
           <div class="stat-label">Low Carbon</div>
-          <div class="stat-num"><span id="snap-stat-lowcarbon">&mdash;</span><span class="stat-unit">%</span></div>
+          <div class="stat-num"><span id="exp-stat-lowcarbon">&mdash;</span><span class="stat-unit">%</span></div>
         </div>
-        <div class="stat-card" id="snap-generation-card">
+        <div class="stat-card" id="exp-generation-card">
           <div class="stat-label">Generation</div>
-          <div class="stat-num"><span id="snap-stat-generation">&mdash;</span><span class="stat-unit">TWh</span></div>
+          <div class="stat-num"><span id="exp-stat-generation">&mdash;</span><span class="stat-unit">TWh</span></div>
         </div>
-        <div class="stat-card" id="snap-independence-card">
+        <div class="stat-card" id="exp-independence-card">
           <div class="stat-label">Electricity Independence</div>
-          <div class="stat-num"><span id="snap-stat-independence">&mdash;</span><span class="stat-unit">%</span></div>
+          <div class="stat-num"><span id="exp-stat-independence">&mdash;</span><span class="stat-unit">%</span></div>
         </div>
-        <div class="stat-card" id="snap-carbon-card">
+        <div class="stat-card" id="exp-carbon-card">
           <div class="stat-label">Carbon Intensity</div>
-          <div class="stat-num"><span id="snap-stat-carbon">&mdash;</span><span class="stat-unit">gCO₂/kWh</span></div>
+          <div class="stat-num"><span id="exp-stat-carbon">&mdash;</span><span class="stat-unit">gCO₂/kWh</span></div>
         </div>
       </div>
+    </div>
 
-      <h2 class="section-h2" style="margin-top:24px;">Generation mix share</h2>
-      <p class="section-p" id="snap-treemap-desc">Total generation (TWh) by fuel type for the selected period. Tile size reflects share of the mix.</p>
+    <div class="chart-section" id="mix-section">
+      <h2 class="section-h2">Generation mix share</h2>
+      <p class="section-p">Each tile shows a fuel type's contribution to British electricity over the selected period, sized by its share of the mix. In windy periods, renewables dominate; gas and nuclear fill the gaps when weather-dependent generation is low.</p>
       <div style="position:relative; height:420px;">
-        <div class="chart-loading" id="snap-treemap-chart-loading"></div>
-        <canvas id="snap-treemap-chart" data-share
+        <div class="chart-loading" id="exp-treemap-chart-loading"></div>
+        <canvas id="exp-treemap-chart" data-share
           data-share-title="GB generation mix"
           data-share-subtitle="Share of electricity by source"
           data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-          data-share-filename="mygridgb-generation-mix-snapshot"></canvas>
-      </div>
-
-      <h2 class="section-h2" style="margin-top:32px;">Conversion &amp; grid losses</h2>
-      <p class="section-p" style="margin-bottom:20px;" id="snap-sankey-desc">Not all energy becomes electricity. Gas turbines convert around 57% of fuel into power; nuclear reactors around 35%; biomass stations around 39%. The rest escapes as waste heat. A further 6% is lost in transmission once electricity reaches the grid.</p>
-      <div style="position:relative; height:500px; width:100%;">
-        <div class="chart-loading" id="snap-sankey-chart-loading"></div>
-        <div id="snap-sankey-chart" style="height:100%; width:100%;"></div>
+          data-share-filename="mygridgb-generation-mix"></canvas>
       </div>
     </div>
 
-    <!-- ══════════════════ TRENDS (multi-month, up to 36 months) ══════════════════ -->
-    <div class="mode-pane" id="mode-trends">
-      <p class="page-intro">Monthly electricity generation (TWh) by fuel type and carbon intensity. The treemap shows total generation by source for the chosen window; the column charts let you zoom out up to three years to reveal longer seasonal patterns.</p>
+    <div class="chart-section" id="generation-section">
+      <h2 class="section-h2">Generation over time</h2>
+      <p class="section-p">Generation over the selected period, showing how the electricity mix shifts through the day and across weather patterns. Solar peaks sharply around midday in bright weather. Wind can supply the majority of demand for sustained periods, then drop to near zero as weather fronts pass - these fluctuations drive the need for flexible backup from gas and storage. Ranges within the last 28 days show hourly detail; longer ranges are shown by month.</p>
+      <div style="position:relative; height:400px;">
+        <div class="chart-loading" id="exp-gen-chart-loading"></div>
+        <canvas id="exp-gen-chart" data-share
+          data-share-title="GB electricity generation"
+          data-share-subtitle="Generation by source"
+          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
+          data-share-filename="mygridgb-generation"></canvas>
+      </div>
+    </div>
 
-      <div class="chart-section">
-        <h2>Generation mix share</h2>
-        <p>Total generation (TWh) by fuel type over the selected period. Tile size reflects share of the mix - the balance between gas, nuclear, wind and solar shifts significantly with season and weather.</p>
-        <div class="filter-bar" id="t12-treemap-filter">
-          <span class="filter-bar-label">Show:</span>
-          <button class="filter-btn" data-months="3">3 months</button>
-          <button class="filter-btn" data-months="6">6 months</button>
-          <button class="filter-btn active" data-months="12">12 months</button>
-        </div>
-        <div style="position:relative; height:360px;">
-          <div class="chart-loading" id="t12-treemap-chart-loading"></div>
-          <canvas id="t12-treemap-chart" data-share
-            data-share-title="GB generation mix, last 12 months"
-            data-share-subtitle="Share of electricity by source"
-            data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-            data-share-filename="mygridgb-generation-mix-12m"></canvas>
-        </div>
+    <div class="chart-section" id="carbon-section">
+      <h2 class="section-h2">Carbon intensity</h2>
+      <p class="section-p">Carbon intensity of British electricity over the selected period (gCO₂eq/kWh). Intensity falls when renewables are generating strongly and rises when gas fills a larger share of demand.</p>
+      <div style="position:relative; height:320px;">
+        <div class="chart-loading" id="exp-carbon-chart-loading"></div>
+        <canvas id="exp-carbon-chart" data-share
+          data-share-title="GB electricity carbon intensity"
+          data-share-subtitle="Grams of CO2 per kWh"
+          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
+          data-share-filename="mygridgb-carbon-intensity"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-section" id="losses-section">
+      <h2 class="section-h2">Conversion &amp; grid losses</h2>
+      <p class="section-p">Not all energy becomes electricity. Gas turbines convert around 57% of fuel into power; nuclear reactors around 35%; biomass stations around 39%. The rest escapes as waste heat. A further 6% is lost in transmission once electricity reaches the grid. The diagram shows total energy over the selected period - every unit of energy from source to delivered electricity.</p>
+      <div style="position:relative; height:500px; width:100%;">
+        <div class="chart-loading" id="exp-sankey-chart-loading"></div>
+        <div id="exp-sankey-chart" style="height:100%; width:100%;"></div>
+      </div>
+    </div>
+
+    <div class="chart-section" id="trends-section">
+      <h2 class="section-h2">Longer-term trends</h2>
+      <p class="section-p">Monthly electricity generation (TWh) by fuel type and carbon intensity, zoomed out to reveal seasonal patterns over up to three years.</p>
+      <div class="filter-bar" id="t12-treemap-filter">
+        <span class="filter-bar-label">Show:</span>
+        <button class="filter-btn" data-months="3">3 months</button>
+        <button class="filter-btn" data-months="6">6 months</button>
+        <button class="filter-btn active" data-months="12">12 months</button>
+      </div>
+      <div style="position:relative; height:360px;">
+        <div class="chart-loading" id="t12-treemap-chart-loading"></div>
+        <canvas id="t12-treemap-chart" data-share
+          data-share-title="GB generation mix, last 12 months"
+          data-share-subtitle="Share of electricity by source"
+          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
+          data-share-filename="mygridgb-generation-mix-12m"></canvas>
       </div>
 
-      <div>
-        <h2 style="font-family:'DM Serif Display',Georgia,serif; font-size:1.4rem; font-weight:400; color:var(--brand); margin-bottom:10px;">Monthly generation &amp; carbon intensity</h2>
+      <div style="margin-top:32px;">
+        <h3 style="font-family:'DM Serif Display',Georgia,serif; font-size:1.2rem; font-weight:400; color:var(--brand); margin-bottom:10px;">Monthly generation &amp; carbon intensity</h3>
         <div class="filter-bar" id="t12-column-filter">
           <span class="filter-bar-label">Show:</span>
           <button class="filter-btn active" data-months="12">12 months</button>
@@ -238,39 +258,21 @@
           <button class="filter-btn" data-months="36">36 months</button>
         </div>
       </div>
-
-      <div class="chart-section">
-        <p>Electricity generation (TWh) by fuel type per month. Winter months typically see higher total generation and more wind; summer brings solar peaks. Gas acts as the primary balancing fuel, rising when renewables are low.</p>
-        <div style="position:relative; height:420px;">
-          <div class="chart-loading" id="t12-gen-chart-loading"></div>
-          <canvas id="t12-gen-chart" data-share
-            data-share-title="GB monthly generation and carbon intensity"
-            data-share-subtitle="Last 12 months, by source"
-            data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-            data-share-filename="mygridgb-generation-12m"></canvas>
-        </div>
+      <div style="position:relative; height:420px; margin-top:16px;">
+        <div class="chart-loading" id="t12-gen-chart-loading"></div>
+        <canvas id="t12-gen-chart" data-share
+          data-share-title="GB monthly generation"
+          data-share-subtitle="By source"
+          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
+          data-share-filename="mygridgb-generation-12m"></canvas>
       </div>
-
-      <div class="chart-section">
-        <h2>Monthly carbon intensity</h2>
-        <p>Average carbon intensity of British electricity (gCO₂eq/kWh) for each month. Carbon intensity falls when wind and solar output is high and rises when gas fills a larger share of demand.</p>
-        <div style="position:relative; height:320px;">
-          <div class="chart-loading" id="t12-carbon-chart-loading"></div>
-          <canvas id="t12-carbon-chart" data-share
-            data-share-title="GB monthly carbon intensity"
-            data-share-subtitle="Grams of CO2 per kWh, last 12 months"
-            data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-            data-share-filename="mygridgb-carbon-intensity-12m"></canvas>
-        </div>
-      </div>
-
-      <div class="chart-section">
-        <h2>Conversion &amp; grid losses</h2>
-        <p>Not all energy becomes electricity. Gas turbines convert around 57% of fuel into power; nuclear reactors around 35%; biomass stations around 39%. The rest escapes as waste heat. A further 6% is lost in transmission once electricity reaches the grid. The diagram shows total TWh over the last 12 months - every unit of energy from source to delivered electricity.</p>
-        <div style="position:relative; height:500px; width:100%;">
-          <div class="chart-loading" id="t12-sankey-chart-loading"></div>
-          <div id="t12-sankey-chart" style="height:100%; width:100%;"></div>
-        </div>
+      <div style="position:relative; height:320px; margin-top:24px;">
+        <div class="chart-loading" id="t12-carbon-chart-loading"></div>
+        <canvas id="t12-carbon-chart" data-share
+          data-share-title="GB monthly carbon intensity"
+          data-share-subtitle="Grams of CO2 per kWh"
+          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
+          data-share-filename="mygridgb-carbon-intensity-12m"></canvas>
       </div>
     </div>
   </main>
@@ -299,8 +301,13 @@ function parseGDate(s) {
   return m ? new Date(+m[1], +m[2], +m[3]) : null;
 }
 function fmtDate(d) { return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+function dateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function isoToDate(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
+function fmtEnergy(gwh) {
+  return gwh >= 1000 ? (gwh / 1000).toFixed(1) + ' TWh' : Math.round(gwh).toLocaleString() + ' GWh';
+}
 
-// Both the 28-day and 12-month feeds are Google Sheets published as a gviz
+// Both the hourly and monthly feeds are Google Sheets published as a gviz
 // JSON response wrapped in a JSONP-style callback -- same parser for both.
 async function fetchTable(url) {
   const r = await fetch(url);
@@ -308,11 +315,10 @@ async function fetchTable(url) {
   return JSON.parse(t.slice(t.indexOf('(') + 1, t.lastIndexOf(')'))).table;
 }
 
-// ── At-a-glance stat strip (same grading as the homepage's Live tab) ──
+// ── At-a-glance stat strip ──
 const STAT_CARBON_FACTORS = {
-  'Nuclear': 12, 'Biomass': 230, 'Wind': 12, 'Wind*': 12, 'Embedded Wind': 12,
-  'Onshore Wind': 12, 'Offshore Wind': 12, 'Solar': 44, 'Coal': 820, 'Gas': 490,
-  'Storage': 24, 'Large Hydro': 24, 'Hydro': 24, 'Imports': 300,
+  'Nuclear': 12, 'Biomass': 230, 'Wind': 12, 'Solar': 44, 'Coal': 820, 'Gas': 490,
+  'Storage': 24, 'Large Hydro': 24, 'Imports': 300,
 };
 const STAT_LOW_CARBON_MAX = 100;
 const STAT_IMPORT_WEIGHTED = new Set(['Gas', 'Biomass', 'Nuclear']);
@@ -360,7 +366,6 @@ const PALETTE = {
   'Nuclear':       '#4ade80',
   'Biomass':       '#824e1a',
   'Large Hydro':   '#3b82f6',
-  'Hydro':         '#3b82f6',
   'Wind':          '#0d9e6e',
   'Onshore Wind':  '#0d9e6e',
   'Offshore Wind': '#0b7a56',
@@ -371,8 +376,9 @@ const PALETTE = {
   'Storage':       '#f96c00',
 };
 
-// ── Shared sankey builder: `gw` is a TWh-normalised map with exactly the
-// keys Gas/Nuclear/Biomass/Coal/Wind/Solar/'Large Hydro'/Storage/Imports. ──
+// ── Shared sankey builder: `gw` is a normalised map (any consistent energy
+// unit) with exactly the keys Gas/Nuclear/Biomass/Coal/Wind/Solar/'Large
+// Hydro'/Storage/Imports -- only relative proportions matter. ──
 let plotlyLoadPromise = null;
 function loadPlotly() {
   if (!plotlyLoadPromise) {
@@ -387,8 +393,8 @@ function loadPlotly() {
 }
 
 function renderSankey(gw, targetId) {
-  const totalGW = Object.values(gw).reduce((s, v) => s + v, 0);
-  if (!(totalGW > 0)) { hideLoader(targetId); const el = document.getElementById(targetId); if (el) el.style.display = 'none'; return; }
+  const total = Object.values(gw).reduce((s, v) => s + v, 0);
+  if (!(total > 0)) { hideLoader(targetId); const el = document.getElementById(targetId); if (el) el.style.display = 'none'; return; }
 
   const EFF       = { Gas: 0.57, Nuclear: 0.35, Biomass: 0.39, Coal: 0.35 };
   const GRID_LOSS = 0.06;
@@ -405,7 +411,7 @@ function renderSankey(gw, targetId) {
   const lSrc = [], lTgt = [], lVal = [], lCol = [];
   let nIdx = 0;
   const addNode = (label, color, x, y) => { nodeLabels.push(label); nodeColors.push(color); nodeX.push(x); nodeY.push(y); return nIdx++; };
-  const addLink = (s, t, v, c) => { if (v > 0.1) { lSrc.push(s); lTgt.push(t); lVal.push(+v.toFixed(1)); lCol.push(c); } };
+  const addLink = (s, t, v, c) => { if (v > total * 0.0003) { lSrc.push(s); lTgt.push(t); lVal.push(+v.toFixed(2)); lCol.push(c); } };
 
   const thermalFuels  = ['Gas','Nuclear','Biomass','Coal'].filter(n => gw[n] > 0);
   const directSources = ['Wind','Solar','Large Hydro','Storage','Imports'].filter(n => gw[n] > 0);
@@ -418,7 +424,7 @@ function renderSankey(gw, targetId) {
 
   let thermalLossTotal = 0;
   thermalFuels.forEach(n => { thermalLossTotal += gw[n] / EFF[n] - gw[n]; });
-  const hasThermal = thermalLossTotal > 0.001;
+  const hasThermal = thermalLossTotal > total * 0.0003;
   const thermalLossNode = hasThermal ? addNode('Thermal losses', COL.Loss, 0.40, 0.10) : -1;
 
   const directNodeIdx = {};
@@ -435,8 +441,8 @@ function renderSankey(gw, targetId) {
   });
   directSources.forEach(n => { addLink(directNodeIdx[n], gridNode, gw[n], COL[n].replace('0.85','0.25')); });
   if (hasThermal) addLink(thermalLossNode, lossNode, thermalLossTotal, COL.Loss.replace('0.75','0.18'));
-  addLink(gridNode, lossNode, totalGW * GRID_LOSS,       'rgba(160,175,190,0.25)');
-  addLink(gridNode, delNode,  totalGW * (1 - GRID_LOSS), 'rgba(26,77,122,0.22)');
+  addLink(gridNode, lossNode, total * GRID_LOSS,       'rgba(160,175,190,0.25)');
+  addLink(gridNode, delNode,  total * (1 - GRID_LOSS), 'rgba(26,77,122,0.22)');
 
   loadPlotly().then(() => {
     Plotly.newPlot(targetId, [{
@@ -455,6 +461,7 @@ function renderSankey(gw, targetId) {
       margin: { l: 10, r: 10, t: 10, b: 10 },
     }, { responsive: true, displayModeBar: false });
     hideLoader(targetId);
+    document.getElementById(targetId).style.display = '';
   }).catch(() => {
     hideLoader(targetId);
     const el = document.getElementById(targetId);
@@ -462,69 +469,10 @@ function renderSankey(gw, targetId) {
   });
 }
 
-// ═══════════════════ Mode switcher ═══════════════════
-document.getElementById('mode-tabs').addEventListener('click', e => {
-  const tab = e.target.closest('.mode-tab');
-  if (!tab) return;
-  document.querySelectorAll('.mode-tab').forEach(t => {
-    t.classList.toggle('active', t === tab);
-    t.setAttribute('aria-selected', t === tab ? 'true' : 'false');
-  });
-  document.querySelectorAll('.mode-pane').forEach(p => p.classList.toggle('active', p.id === `mode-${tab.dataset.mode}`));
-});
-
-const requestedMode = new URLSearchParams(location.search).get('mode');
-if (requestedMode) {
-  document.querySelector(`.mode-tab[data-mode="${requestedMode}"]`)?.click();
-}
-
-// ═══════════════════ RECENT mode (hourly, last 28 days) ═══════════════════
-(async () => {
-  const DATA = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data';
-  const TREEMAP_URL = `${DATA}/28day-treemap.json`;
-  const STACK_URL   = `${DATA}/stack-timeseries.json`;
-  const CARBON_URL  = `${DATA}/28day-carbon.json`;
-
-  const STACK_SOURCES = [
-    { label: 'Nuclear',       col: 1  },
-    { label: 'Biomass',       col: 2  },
-    { label: 'Large Hydro',   col: 3  },
-    { label: 'Imports',       col: 7  },
-    { label: 'Onshore Wind',  col: 4  },
-    { label: 'Offshore Wind', col: 5  },
-    { label: 'Solar',         col: 6  },
-    { label: 'Coal',          col: 8  },
-    { label: 'Gas',           col: 9  },
-    { label: 'Storage',       col: 10 },
-  ];
-
-  const [tmResult, stackResult, carbonResult] = await Promise.allSettled([
-    fetchTable(TREEMAP_URL),
-    fetchTable(STACK_URL),
-    fetchTable(CARBON_URL),
-  ]);
-
-  // ── Treemap ─────────────────────────────────────────────────
-  if (tmResult.status === 'fulfilled') {
-    const rows = tmResult.value.rows;
-
-    const treeItems = rows
-      .filter(r => r.c[1]?.v > 0)
-      .map(r => {
-        const raw    = r.c[0].v;
-        const parts  = raw.split(',');
-        const source = parts[0].trim();
-        const pct    = parts[1]?.trim() ?? '';
-        const gwh    = Math.round(r.c[1].v * 672);
-        return { source, pct, gwh, value: r.c[1].v };
-      });
-
-    const totalsBySource = {};
-    treeItems.forEach(({ source, gwh }) => { totalsBySource[source] = (totalsBySource[source] ?? 0) + gwh; });
-    renderStatStrip('l28', computeGenerationStats(totalsBySource));
-
-    hideLoader('r28-treemap-chart');
-    new Chart(document.getElementById('r28-treemap-chart'), {
+function renderTreemap(treeItems) {
+  if (!expTreemapChart) {
+    hideLoader('exp-treemap-chart');
+    expTreemapChart = new Chart(document.getElementById('exp-treemap-chart'), {
       type: 'treemap',
       data: {
         datasets: [{
@@ -540,10 +488,11 @@ if (requestedMode) {
             display: 'auto',
             formatter(ctx) {
               const d = ctx.raw._data;
-              return [d.source, d.gwh.toLocaleString() + ' GWh', d.pct];
+              const pct = d.total > 0 ? Math.round(d.value / d.total * 100) + '%' : '';
+              return [d.source, fmtEnergy(d.value), pct];
             },
             color: '#fff',
-            font: { family: "'Segoe UI', Arial, sans-serif", size: 13, weight: '600' },
+            font: { family: FONT, size: 13, weight: '600' },
             padding: 6,
           },
         }]
@@ -556,276 +505,380 @@ if (requestedMode) {
           tooltip: {
             callbacks: {
               title: ctx => ctx[0]?.raw?._data?.source ?? '',
-              label: ctx => [
-                ` ${ctx.raw._data.gwh.toLocaleString()} GWh`,
-                ` ${ctx.raw._data.pct} of mix`,
-              ],
+              label: ctx => ` ${fmtEnergy(ctx.raw._data.value)}`,
             }
           }
         }
       }
     });
-
-    // ── Sankey: conversion & grid losses ────────────────────────
-    const raw = {};
-    rows.forEach(row => {
-      const label = row.c?.[0]?.v;
-      const val   = row.c?.[1]?.v;
-      if (!label || !val) return;
-      const source = label.split(',')[0].trim();
-      raw[source] = (raw[source] || 0) + val;
-    });
-    const TWH = 672; // avg GW × 28 days × 24 hrs
-    renderSankey({
-      Gas:           (raw['Gas']         || 0) * TWH,
-      Nuclear:       (raw['Nuclear']     || 0) * TWH,
-      Biomass:       (raw['Biomass']     || 0) * TWH,
-      Coal:          (raw['Coal']        || 0) * TWH,
-      Wind:          ((raw['Onshore Wind'] || 0) + (raw['Offshore Wind'] || 0) + (raw['Wind'] || 0)) * TWH,
-      Solar:         (raw['Solar']       || 0) * TWH,
-      'Large Hydro': ((raw['Large Hydro'] || 0) + (raw['Hydro'] || 0)) * TWH,
-      Storage:       (raw['Storage']     || 0) * TWH,
-      Imports:       (raw['Imports']     || 0) * TWH,
-    }, 'r28-sankey-chart');
+  } else {
+    expTreemapChart.data.datasets[0].tree = treeItems;
+    expTreemapChart.update();
   }
+}
 
-  // ── Stacked area ─────────────────────────────────────────────
-  if (stackResult.status === 'fulfilled') {
-    const allValid = stackResult.value.rows.filter(r => r.c.slice(1).some(c => c && c.v != null));
+let expTreemapChart = null;
+let expGenChart = null;
+let expCarbonChart = null;
 
-    function genLabels(rows) {
-      return rows.map(r => { const d = parseGDate(r.c[0].v); return d ? fmtDate(d) : ''; });
-    }
-    function genDatasets(rows) {
-      return STACK_SOURCES.map(src => ({
-        label: src.label,
-        data: rows.map(r => r.c[src.col]?.v ?? null),
-        backgroundColor: PALETTE[src.label],
-        borderColor: PALETTE[src.label],
-        borderWidth: 0.5,
-        fill: true,
-        pointRadius: 0,
-        tension: 0.2,
-      }));
-    }
-    function genTickCallback(lbls) {
-      return (_, idx) => lbls[idx] !== lbls[idx - 1] ? lbls[idx] : '';
-    }
+function renderSharedOutputs(sumsGWh) {
+  renderStatStrip('exp', computeGenerationStats(sumsGWh));
+  const total = Object.values(sumsGWh).reduce((s, v) => s + v, 0);
+  const treeItems = Object.entries(sumsGWh)
+    .filter(([, v]) => v > 0)
+    .map(([source, value]) => ({ label: source, source, value, total }));
+  renderTreemap(treeItems);
+  renderSankey(sumsGWh, 'exp-sankey-chart');
+}
 
-    const initLabels = genLabels(allValid);
-    hideLoader('r28-gen-chart');
-    const genChart = new Chart(document.getElementById('r28-gen-chart'), {
-      type: 'line',
-      data: { labels: initLabels, datasets: genDatasets(allValid) },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: {
-            position: 'top',
-            labels: {
-              font: { family: "'Segoe UI', Arial, sans-serif", size: 12 },
-              padding: 16,
-              usePointStyle: true,
-              pointStyle: 'circle',
-              boxWidth: 10,
-              boxHeight: 10,
-              color: themeColor('--text'),
-            }
-          },
-          tooltip: {
-            callbacks: {
-              label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y != null ? ctx.parsed.y.toFixed(2) + ' GW' : '—'}`
-            }
-          }
+// ═══════════════════ Unified range engine ═══════════════════
+let hourlyRows = [], hourlyCarbonRows = [], monthlyGenRows = [], monthlyCarbonRows = [];
+
+const HOURLY_COLS = { Nuclear: 1, Biomass: 2, 'Large Hydro': 3, 'Onshore Wind': 4, 'Offshore Wind': 5, Solar: 6, Imports: 7, Coal: 8, Gas: 9, Storage: 10 };
+const HOURLY_CHART_SOURCES = Object.keys(HOURLY_COLS);
+const MONTHLY_COLS = { Nuclear: 1, Biomass: 2, Wind: 3, Solar: 4, Coal: 5, Gas: 6, Storage: 7, 'Large Hydro': 8, Imports: 9 };
+const MONTHLY_CHART_SOURCES = Object.keys(MONTHLY_COLS);
+
+function hourlyRowDate(row) { return parseGDate(row.c[0].v); }
+function monthlyRowRange(row) {
+  const label = row.c[0].v; // e.g. "Dec-26"
+  const [mon, yy] = label.split('-');
+  const monthIdx = MONTHS.indexOf(mon);
+  const year = 2000 + parseInt(yy, 10);
+  return { start: new Date(year, monthIdx, 1), end: new Date(year, monthIdx + 1, 0), label };
+}
+
+function sumHourly(rows) {
+  const sums = { Nuclear: 0, Biomass: 0, 'Large Hydro': 0, Wind: 0, Solar: 0, Imports: 0, Coal: 0, Gas: 0, Storage: 0 };
+  rows.forEach(r => {
+    sums.Nuclear       += r.c[HOURLY_COLS.Nuclear]?.v || 0;
+    sums.Biomass       += r.c[HOURLY_COLS.Biomass]?.v || 0;
+    sums['Large Hydro'] += r.c[HOURLY_COLS['Large Hydro']]?.v || 0;
+    sums.Wind          += (r.c[HOURLY_COLS['Onshore Wind']]?.v || 0) + (r.c[HOURLY_COLS['Offshore Wind']]?.v || 0);
+    sums.Solar         += r.c[HOURLY_COLS.Solar]?.v || 0;
+    sums.Imports       += r.c[HOURLY_COLS.Imports]?.v || 0;
+    sums.Coal          += r.c[HOURLY_COLS.Coal]?.v || 0;
+    sums.Gas           += r.c[HOURLY_COLS.Gas]?.v || 0;
+    sums.Storage       += r.c[HOURLY_COLS.Storage]?.v || 0;
+  });
+  return sums; // GWh, since each row = 1 hour at that GW level
+}
+
+function sumMonthly(rows) {
+  const sums = { Nuclear: 0, Biomass: 0, Wind: 0, Solar: 0, Coal: 0, Gas: 0, Storage: 0, 'Large Hydro': 0, Imports: 0 };
+  rows.forEach(r => {
+    Object.entries(MONTHLY_COLS).forEach(([label, col]) => { sums[label] += r.c[col]?.v || 0; });
+  });
+  Object.keys(sums).forEach(k => { sums[k] *= 1000; }); // TWh -> GWh (canonical unit)
+  return sums;
+}
+
+function resolveResolution(fromISO, toISO) {
+  if (!hourlyRows.length) return 'monthly';
+  const hFrom = hourlyRowDate(hourlyRows[0]);
+  const hTo = hourlyRowDate(hourlyRows[hourlyRows.length - 1]);
+  const reqFrom = isoToDate(fromISO), reqTo = isoToDate(toISO);
+  return (reqFrom >= hFrom && reqTo <= hTo) ? 'hourly' : 'monthly';
+}
+
+function genTickCallback(lbls) {
+  return (_, idx) => lbls[idx] !== lbls[idx - 1] ? lbls[idx] : '';
+}
+
+function renderHourlyGenChart(rows) {
+  const labels = rows.map(r => { const d = hourlyRowDate(r); return d ? fmtDate(d) : ''; });
+  const datasets = HOURLY_CHART_SOURCES.map(src => ({
+    label: src,
+    data: rows.map(r => r.c[HOURLY_COLS[src]]?.v ?? null),
+    backgroundColor: PALETTE[src],
+    borderColor: PALETTE[src],
+    borderWidth: 0.5,
+    fill: true,
+    pointRadius: 0,
+    tension: 0.2,
+  }));
+
+  if (expGenChart) { expGenChart.destroy(); expGenChart = null; }
+  hideLoader('exp-gen-chart');
+  expGenChart = new Chart(document.getElementById('exp-gen-chart'), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { font: { family: FONT, size: 12 }, padding: 16, usePointStyle: true, pointStyle: 'circle', boxWidth: 10, boxHeight: 10, color: themeColor('--text') }
         },
-        scales: {
-          x: {
-            stacked: true,
-            ticks: {
-              font: { family: "'Segoe UI', Arial, sans-serif", size: 10 },
-              maxRotation: 90,
-              minRotation: 90,
-              autoSkip: false,
-              callback: genTickCallback(initLabels),
-              color: themeColor('--muted'),
-            },
-            grid: { display: false }
-          },
-          y: {
-            stacked: true,
-            beginAtZero: true,
-            min: 0,
-            title: { display: true, text: 'Power, GW', font: { family: "'Segoe UI', Arial, sans-serif", size: 12 }, color: themeColor('--muted') },
-            ticks: { font: { family: "'Segoe UI', Arial, sans-serif", size: 11 }, stepSize: 5, color: themeColor('--muted') },
-            grid: { color: themeColor('--border') }
-          }
-        }
-      }
-    });
-
-    document.getElementById('r28-gen-filter').addEventListener('click', e => {
-      const btn = e.target.closest('.filter-btn');
-      if (!btn) return;
-      document.querySelectorAll('#r28-gen-filter .filter-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const hours = parseInt(btn.dataset.hours, 10);
-      const rows  = hours > 0 ? allValid.slice(-hours) : allValid;
-      const lbls  = genLabels(rows);
-      genChart.data.labels = lbls;
-      genDatasets(rows).forEach((ds, i) => { genChart.data.datasets[i].data = ds.data; });
-      genChart.options.scales.x.ticks.callback = genTickCallback(lbls);
-      genChart.update('none');
-    });
-
-    // Deep-link support: ?window=7 preselects the "Last 7 days" filter
-    // (used when arriving from the homepage's "Last 7 days" tab).
-    const requestedWindow = new URLSearchParams(location.search).get('window');
-    if (requestedWindow) {
-      const btn = document.querySelector(`#r28-gen-filter .filter-btn[data-hours="${requestedWindow === '7' ? 168 : requestedWindow}"]`);
-      btn?.click();
-    }
-  }
-
-  // ── Carbon intensity line chart ──────────────────────────────────
-  if (carbonResult.status === 'fulfilled') {
-    const rows = carbonResult.value.rows.filter(r => r.c[2]?.v != null);
-    const ciLabels = rows.map(r => {
-      const d = parseGDate(r.c[0].v);
-      return d ? fmtDate(d) : '';
-    });
-    const ciData = rows.map(r => r.c[2].v);
-
-    const ciShowAt = new Set();
-    let ciLastDay = '';
-    ciLabels.forEach((lbl, idx) => { if (lbl !== ciLastDay) { ciLastDay = lbl; ciShowAt.add(idx); } });
-
-    hideLoader('r28-carbon-intensity-chart');
-    new Chart(document.getElementById('r28-carbon-intensity-chart'), {
-      type: 'line',
-      data: {
-        labels: ciLabels,
-        datasets: [{
-          label: 'Carbon intensity',
-          data: ciData,
-          borderColor: themeColor('--brand'),
-          backgroundColor: themeColorAlpha('--brand', 0.08),
-          borderWidth: 1.5,
-          fill: true,
-          pointRadius: 0,
-          tension: 0.2,
-        }]
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y != null ? ctx.parsed.y.toFixed(2) + ' GW' : '—'}` } }
       },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { label: ctx => ` ${Math.round(ctx.parsed.y)} gCO₂eq/kWh` } },
-          annotation: {
-            annotations: {
-              target: {
-                type: 'line', yMin: 100, yMax: 100,
-                borderColor: themeColor('--bad'), borderWidth: 2,
-                label: {
-                  display: true, content: '2030 Target', position: 'end',
-                  yAdjust: -14, backgroundColor: 'transparent', color: themeColor('--bad'),
-                  font: { family: "'DM Sans', sans-serif", size: 13, weight: '600' }, padding: 0
-                }
-              }
-            }
-          }
+      scales: {
+        x: {
+          stacked: true,
+          ticks: { font: { family: FONT, size: 10 }, maxRotation: 90, minRotation: 90, autoSkip: false, callback: genTickCallback(labels), color: themeColor('--muted') },
+          grid: { display: false }
         },
-        scales: {
-          x: {
-            ticks: {
-              font: { family: "'Segoe UI', Arial, sans-serif", size: 10 },
-              maxRotation: 45, minRotation: 0, autoSkip: false,
-              callback: (_, idx) => ciShowAt.has(idx) ? ciLabels[idx] : '',
-              color: themeColor('--muted'),
-            },
-            grid: { display: false }
-          },
-          y: {
-            beginAtZero: true,
-            title: { display: true, text: 'gCO₂eq/kWh', font: { family: "'Segoe UI', Arial, sans-serif", size: 12 }, color: themeColor('--muted') },
-            ticks: { font: { family: "'Segoe UI', Arial, sans-serif", size: 11 }, color: themeColor('--muted') },
-            grid: { color: themeColor('--border') }
-          }
+        y: {
+          stacked: true, beginAtZero: true, min: 0,
+          title: { display: true, text: 'Power, GW', font: { family: FONT, size: 12 }, color: themeColor('--muted') },
+          ticks: { font: { family: FONT, size: 11 }, stepSize: 5, color: themeColor('--muted') },
+          grid: { color: themeColor('--border') }
         }
       }
-    });
-  }
-})();
+    }
+  });
+}
 
-// ═══════════════════ TRENDS + MONTH/YEAR modes (share the 12-month feed) ═══════════════════
+function renderMonthlyGenChart(rows) {
+  if (expGenChart) { expGenChart.destroy(); expGenChart = null; }
+  hideLoader('exp-gen-chart');
+  expGenChart = new Chart(document.getElementById('exp-gen-chart'), {
+    type: 'bar',
+    data: {
+      labels: rows.map(r => r.c[0].v),
+      datasets: MONTHLY_CHART_SOURCES.map(src => ({
+        label: src,
+        data: rows.map(r => r.c[MONTHLY_COLS[src]]?.v ?? 0),
+        backgroundColor: PALETTE[src],
+        borderWidth: 0,
+      })),
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { font: { family: FONT, size: 12 }, padding: 16, usePointStyle: true, pointStyle: 'circle', boxWidth: 10, boxHeight: 10 } },
+        tooltip: { mode: 'index', callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)} TWh` } }
+      },
+      scales: {
+        x: { stacked: true, ticks: { font: { family: FONT, size: 11 } }, grid: { display: false } },
+        y: {
+          stacked: true, beginAtZero: true,
+          title: { display: true, text: 'Energy, TWh', font: { family: FONT, size: 12 }, color: themeColor('--muted') },
+          ticks: { font: { family: FONT, size: 11 } },
+          grid: { color: themeColor('--border') }
+        }
+      }
+    }
+  });
+}
+
+function renderHourlyCarbonChart(rows) {
+  const labels = rows.map(r => { const d = hourlyRowDate(r); return d ? fmtDate(d) : ''; });
+  const data = rows.map(r => r.c[2]?.v ?? null);
+  const showAt = new Set();
+  let lastDay = '';
+  labels.forEach((lbl, idx) => { if (lbl !== lastDay) { lastDay = lbl; showAt.add(idx); } });
+
+  if (expCarbonChart) { expCarbonChart.destroy(); expCarbonChart = null; }
+  hideLoader('exp-carbon-chart');
+  expCarbonChart = new Chart(document.getElementById('exp-carbon-chart'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'Carbon intensity', data, borderColor: themeColor('--brand'), backgroundColor: themeColorAlpha('--brand', 0.08), borderWidth: 1.5, fill: true, pointRadius: 0, tension: 0.2 }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${Math.round(ctx.parsed.y)} gCO₂eq/kWh` } },
+        annotation: {
+          annotations: {
+            target: {
+              type: 'line', yMin: 100, yMax: 100,
+              borderColor: themeColor('--bad'), borderWidth: 2,
+              label: { display: true, content: '2030 Target', position: 'end', yAdjust: -14, backgroundColor: 'transparent', color: themeColor('--bad'), font: { family: "'DM Sans', sans-serif", size: 13, weight: '600' }, padding: 0 }
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { font: { family: FONT, size: 10 }, maxRotation: 45, minRotation: 0, autoSkip: false, callback: (_, idx) => showAt.has(idx) ? labels[idx] : '', color: themeColor('--muted') },
+          grid: { display: false }
+        },
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: 'gCO₂eq/kWh', font: { family: FONT, size: 12 }, color: themeColor('--muted') },
+          ticks: { font: { family: FONT, size: 11 }, color: themeColor('--muted') },
+          grid: { color: themeColor('--border') }
+        }
+      }
+    }
+  });
+}
+
+function renderMonthlyCarbonChart(rows) {
+  if (expCarbonChart) { expCarbonChart.destroy(); expCarbonChart = null; }
+  hideLoader('exp-carbon-chart');
+  expCarbonChart = new Chart(document.getElementById('exp-carbon-chart'), {
+    type: 'bar',
+    data: { labels: rows.map(r => r.c[0].v), datasets: [{ data: rows.map(r => r.c[1]?.v ?? 0), backgroundColor: themeColor('--coal'), borderWidth: 0, categoryPercentage: 0.75, barPercentage: 0.85 }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y.toFixed(1)} gCO₂eq/kWh` } } },
+      scales: {
+        x: { ticks: { font: { family: FONT, size: 11 } }, grid: { display: false } },
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: 'gCO₂eq/kWh', font: { family: FONT, size: 12 }, color: themeColor('--muted') },
+          ticks: { font: { family: FONT, size: 11 } },
+          grid: { color: themeColor('--border') }
+        }
+      }
+    }
+  });
+}
+
+function renderRange(fromISO, toISO) {
+  const resolution = resolveResolution(fromISO, toISO);
+  const reqFrom = isoToDate(fromISO), reqTo = isoToDate(toISO);
+  const note = document.getElementById('exp-resolution-note');
+
+  if (resolution === 'hourly') {
+    const rows = hourlyRows.filter(r => { const d = hourlyRowDate(r); return d && d >= reqFrom && d <= reqTo; });
+    const carbonRows = hourlyCarbonRows.filter(r => { const d = hourlyRowDate(r); return d && d >= reqFrom && d <= reqTo; });
+    if (note) note.textContent = `Showing hourly data, ${fromISO} to ${toISO}.`;
+    renderSharedOutputs(sumHourly(rows));
+    renderHourlyGenChart(rows);
+    renderHourlyCarbonChart(carbonRows);
+  } else {
+    const rows = monthlyGenRows.filter(r => { const { start, end } = monthlyRowRange(r); return end >= reqFrom && start <= reqTo; });
+    const carbonRows = monthlyCarbonRows.filter(r => { const { start, end } = monthlyRowRange(r); return end >= reqFrom && start <= reqTo; });
+    if (!rows.length) return;
+    if (note) note.textContent = `Showing monthly data (aggregated by calendar month), ${fromISO} to ${toISO}.`;
+    renderSharedOutputs(sumMonthly(rows));
+    renderMonthlyGenChart(rows);
+    renderMonthlyCarbonChart(carbonRows);
+  }
+}
+
+// ═══════════════════ Section quick-links (scroll-spy) ═══════════════════
+const sectionTabs = document.querySelectorAll('.section-tab');
+if (sectionTabs.length && 'IntersectionObserver' in window) {
+  const sections = Array.from(sectionTabs).map(tab => document.getElementById(tab.dataset.section)).filter(Boolean);
+  const tabsStrip = document.getElementById('section-tabs');
+  const setActiveTab = id => {
+    sectionTabs.forEach(tab => {
+      const isActive = tab.dataset.section === id;
+      tab.classList.toggle('active', isActive);
+      if (isActive) {
+        const target = tab.offsetLeft - (tabsStrip.clientWidth - tab.clientWidth) / 2;
+        tabsStrip.scrollTo({ left: target, behavior: 'smooth' });
+      }
+    });
+  };
+  const visible = new Map();
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => visible.set(entry.target.id, entry.intersectionRatio));
+    let best = null, bestRatio = 0;
+    visible.forEach((ratio, id) => { if (ratio > bestRatio) { bestRatio = ratio; best = id; } });
+    if (best) setActiveTab(best);
+  }, { rootMargin: '-140px 0px -60% 0px', threshold: [0, 0.25, 0.5, 0.75, 1] });
+  sections.forEach(s => observer.observe(s));
+}
+
+// ═══════════════════ Range picker wiring ═══════════════════
+function syncDateInputs(fromISO, toISO) {
+  const fromEl = document.getElementById('date-from');
+  const toEl = document.getElementById('date-to');
+  if (fromEl) fromEl.value = fromISO;
+  if (toEl) toEl.value = toISO;
+}
+
+function latestAvailableDate() {
+  if (hourlyRows.length) return hourlyRowDate(hourlyRows[hourlyRows.length - 1]);
+  if (monthlyGenRows.length) return monthlyRowRange(monthlyGenRows[monthlyGenRows.length - 1]).end;
+  return new Date();
+}
+
+function applyPreset(days) {
+  const to = latestAvailableDate();
+  const from = new Date(to);
+  from.setDate(from.getDate() - (days - 1));
+  const fromISO = dateISO(from), toISO = dateISO(to);
+  syncDateInputs(fromISO, toISO);
+  renderRange(fromISO, toISO);
+}
+
+document.getElementById('range-picker').addEventListener('click', e => {
+  const btn = e.target.closest('.range-btn');
+  if (!btn) return;
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyPreset(parseInt(btn.dataset.days, 10));
+});
+
+function renderCustomRange() {
+  const fromEl = document.getElementById('date-from');
+  const toEl = document.getElementById('date-to');
+  if (!fromEl.value || !toEl.value) return;
+  let [fromISO, toISO] = [fromEl.value, toEl.value];
+  if (fromISO > toISO) { [fromISO, toISO] = [toISO, fromISO]; fromEl.value = fromISO; toEl.value = toISO; }
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+  renderRange(fromISO, toISO);
+}
+document.getElementById('date-from').addEventListener('change', renderCustomRange);
+document.getElementById('date-to').addEventListener('change', renderCustomRange);
+
+// ═══════════════════ Init: fetch everything, then render default range ═══════════════════
 (async () => {
   const DATA = 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data';
-  const GEN_URL    = `${DATA}/12month-generation.json`;
-  const CARBON_URL = `${DATA}/12month-carbon.json`;
-
-  const SOURCES = [
-    { label: 'Nuclear',     col: 1 },
-    { label: 'Biomass',     col: 2 },
-    { label: 'Wind',        col: 3 },
-    { label: 'Solar',       col: 4 },
-    { label: 'Coal',        col: 5 },
-    { label: 'Gas',         col: 6 },
-    { label: 'Storage',     col: 7 },
-    { label: 'Large Hydro', col: 8 },
-    { label: 'Imports',     col: 9 },
-  ];
-
-  const [genResult, carbonResult] = await Promise.allSettled([
-    fetchTable(GEN_URL),
-    fetchTable(CARBON_URL),
+  const [stackResult, hourlyCarbonResult, genResult, monthlyCarbonResult] = await Promise.allSettled([
+    fetchTable(`${DATA}/stack-timeseries.json`),
+    fetchTable(`${DATA}/28day-carbon.json`),
+    fetchTable(`${DATA}/12month-generation.json`),
+    fetchTable(`${DATA}/12month-carbon.json`),
   ]);
 
-  const genRows    = genResult.status    === 'fulfilled' ? genResult.value.rows    : [];
-  const carbonRows = carbonResult.status === 'fulfilled' ? carbonResult.value.rows : [];
+  if (stackResult.status === 'fulfilled') hourlyRows = stackResult.value.rows.filter(r => r.c.slice(1).some(c => c && c.v != null));
+  if (hourlyCarbonResult.status === 'fulfilled') hourlyCarbonRows = hourlyCarbonResult.value.rows.filter(r => r.c[2]?.v != null);
+  if (genResult.status === 'fulfilled') monthlyGenRows = genResult.value.rows;
+  if (monthlyCarbonResult.status === 'fulfilled') monthlyCarbonRows = monthlyCarbonResult.value.rows;
 
-  function tail(rows, n) { return rows.slice(-Math.min(n, rows.length)); }
+  // Bound the custom date pickers to the agreed "up to a year" window.
+  const latest = latestAvailableDate();
+  const earliest = new Date(latest); earliest.setDate(earliest.getDate() - 365);
+  const fromEl = document.getElementById('date-from');
+  const toEl = document.getElementById('date-to');
+  fromEl.min = toEl.min = dateISO(earliest);
+  fromEl.max = toEl.max = dateISO(latest);
 
-  function sumSources(rows) {
-    const sums = {};
-    SOURCES.forEach(src => { sums[src.label] = 0; });
-    rows.forEach(r => SOURCES.forEach(src => { sums[src.label] += r.c[src.col]?.v ?? 0; }));
-    return sums;
-  }
+  // Deep-link support: ?window=7 (from the homepage's "Last 7 days" tab)
+  // preselects the 7-day preset instead of the default 28-day view.
+  const requestedWindow = new URLSearchParams(location.search).get('window');
+  const presetDays = requestedWindow === '7' ? 7 : 28;
+  const btn = document.querySelector(`.range-btn[data-days="${presetDays}"]`);
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b === btn));
+  applyPreset(presetDays);
 
-  function buildTreeItems(rows) {
-    const sums = sumSources(rows);
-    return Object.entries(sums)
-      .filter(([, v]) => v > 0)
-      .map(([label, total]) => ({ label, source: label, value: total }));
-  }
+  // ═══ Trends section (independent multi-year filter, unchanged from before) ═══
+  if (monthlyGenRows.length) {
+    function tail(rows, n) { return rows.slice(-Math.min(n, rows.length)); }
 
-  function gwFromSums(sums) {
-    return {
-      Gas:           sums['Gas']         || 0,
-      Nuclear:       sums['Nuclear']     || 0,
-      Biomass:       sums['Biomass']     || 0,
-      Coal:          sums['Coal']        || 0,
-      Wind:          sums['Wind']        || 0,
-      Solar:         sums['Solar']       || 0,
-      'Large Hydro': sums['Large Hydro'] || 0,
-      Storage:       sums['Storage']     || 0,
-      Imports:       sums['Imports']     || 0,
-    };
-  }
+    function sumSourcesTWh(rows) {
+      const sums = {};
+      MONTHLY_CHART_SOURCES.forEach(label => { sums[label] = 0; });
+      rows.forEach(r => MONTHLY_CHART_SOURCES.forEach(label => { sums[label] += r.c[MONTHLY_COLS[label]]?.v ?? 0; }));
+      return sums;
+    }
+    function buildTreeItems(rows) {
+      const sums = sumSourcesTWh(rows);
+      const total = Object.values(sums).reduce((s, v) => s + v, 0);
+      return Object.entries(sums).filter(([, v]) => v > 0).map(([label, value]) => ({ label, source: label, value, total }));
+    }
 
-  // ═══ TRENDS ═══
-  if (genRows.length) {
     hideLoader('t12-treemap-chart');
     const treemapChart = new Chart(document.getElementById('t12-treemap-chart'), {
       type: 'treemap',
       data: {
         datasets: [{
-          tree: buildTreeItems(tail(genRows, 12)),
+          tree: buildTreeItems(tail(monthlyGenRows, 12)),
           key: 'value',
           backgroundColor(ctx) {
             if (ctx.type !== 'data') return 'transparent';
@@ -850,26 +903,21 @@ if (requestedMode) {
         maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
-          tooltip: {
-            callbacks: {
-              title: ctx => ctx[0]?.raw?._data?.source ?? '',
-              label: ctx => ` ${ctx.raw._data.value.toFixed(1)} TWh`,
-            }
-          }
+          tooltip: { callbacks: { title: ctx => ctx[0]?.raw?._data?.source ?? '', label: ctx => ` ${ctx.raw._data.value.toFixed(1)} TWh` } }
         }
       }
     });
 
-    const genInit = tail(genRows, 12);
+    const genInit = tail(monthlyGenRows, 12);
     hideLoader('t12-gen-chart');
     const genChart = new Chart(document.getElementById('t12-gen-chart'), {
       type: 'bar',
       data: {
         labels: genInit.map(r => r.c[0].v),
-        datasets: SOURCES.map(src => ({
-          label: src.label,
-          data: genInit.map(r => r.c[src.col]?.v ?? 0),
-          backgroundColor: PALETTE[src.label],
+        datasets: MONTHLY_CHART_SOURCES.map(src => ({
+          label: src,
+          data: genInit.map(r => r.c[MONTHLY_COLS[src]]?.v ?? 0),
+          backgroundColor: PALETTE[src],
           borderWidth: 0,
         })),
       },
@@ -877,53 +925,28 @@ if (requestedMode) {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: {
-            position: 'top',
-            labels: { font: { family: FONT, size: 12 }, padding: 16, usePointStyle: true, pointStyle: 'circle', boxWidth: 10, boxHeight: 10 }
-          },
+          legend: { position: 'top', labels: { font: { family: FONT, size: 12 }, padding: 16, usePointStyle: true, pointStyle: 'circle', boxWidth: 10, boxHeight: 10 } },
           tooltip: { mode: 'index', callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)} TWh` } }
         },
         scales: {
           x: { stacked: true, ticks: { font: { family: FONT, size: 11 } }, grid: { display: false } },
-          y: {
-            stacked: true, beginAtZero: true,
-            title: { display: true, text: 'Energy, TWh', font: { family: FONT, size: 12 }, color: themeColor('--muted') },
-            ticks: { font: { family: FONT, size: 11 } },
-            grid: { color: themeColor('--border') }
-          }
+          y: { stacked: true, beginAtZero: true, title: { display: true, text: 'Energy, TWh', font: { family: FONT, size: 12 }, color: themeColor('--muted') }, ticks: { font: { family: FONT, size: 11 } }, grid: { color: themeColor('--border') } }
         }
       }
     });
 
-    const carbonInit = tail(carbonRows, 12);
+    const carbonInit = tail(monthlyCarbonRows, 12);
     hideLoader('t12-carbon-chart');
     const carbonChart = new Chart(document.getElementById('t12-carbon-chart'), {
       type: 'bar',
-      data: {
-        labels: carbonInit.map(r => r.c[0].v),
-        datasets: [{
-          data: carbonInit.map(r => r.c[1]?.v ?? 0),
-          backgroundColor: themeColor('--coal'),
-          borderWidth: 0,
-          categoryPercentage: 0.75,
-          barPercentage: 0.85,
-        }]
-      },
+      data: { labels: carbonInit.map(r => r.c[0].v), datasets: [{ data: carbonInit.map(r => r.c[1]?.v ?? 0), backgroundColor: themeColor('--coal'), borderWidth: 0, categoryPercentage: 0.75, barPercentage: 0.85 }] },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y.toFixed(1)} gCO₂eq/kWh` } }
-        },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y.toFixed(1)} gCO₂eq/kWh` } } },
         scales: {
           x: { ticks: { font: { family: FONT, size: 11 } }, grid: { display: false } },
-          y: {
-            beginAtZero: true,
-            title: { display: true, text: 'gCO₂eq/kWh', font: { family: FONT, size: 12 }, color: themeColor('--muted') },
-            ticks: { font: { family: FONT, size: 11 } },
-            grid: { color: themeColor('--border') }
-          }
+          y: { beginAtZero: true, title: { display: true, text: 'gCO₂eq/kWh', font: { family: FONT, size: 12 }, color: themeColor('--muted') }, ticks: { font: { family: FONT, size: 11 } }, grid: { color: themeColor('--border') } }
         }
       }
     });
@@ -933,8 +956,7 @@ if (requestedMode) {
       if (!btn) return;
       document.querySelectorAll('#t12-treemap-filter .filter-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      const months = parseInt(btn.dataset.months, 10);
-      treemapChart.data.datasets[0].tree = buildTreeItems(tail(genRows, months));
+      treemapChart.data.datasets[0].tree = buildTreeItems(tail(monthlyGenRows, parseInt(btn.dataset.months, 10)));
       treemapChart.update();
     });
 
@@ -944,152 +966,17 @@ if (requestedMode) {
       document.querySelectorAll('#t12-column-filter .filter-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       const months = parseInt(btn.dataset.months, 10);
-      const fg = tail(genRows, months);
-      const fc = tail(carbonRows, months);
+      const fg = tail(monthlyGenRows, months);
+      const fc = tail(monthlyCarbonRows, months);
 
       genChart.data.labels = fg.map(r => r.c[0].v);
-      SOURCES.forEach((src, i) => { genChart.data.datasets[i].data = fg.map(r => r.c[src.col]?.v ?? 0); });
+      MONTHLY_CHART_SOURCES.forEach((src, i) => { genChart.data.datasets[i].data = fg.map(r => r.c[MONTHLY_COLS[src]]?.v ?? 0); });
       genChart.update();
 
       carbonChart.data.labels = fc.map(r => r.c[0].v);
       carbonChart.data.datasets[0].data = fc.map(r => r.c[1]?.v ?? 0);
       carbonChart.update();
     });
-
-    renderSankey(gwFromSums(sumSources(tail(genRows, 12))), 't12-sankey-chart');
-  }
-
-  // ═══ MONTH / YEAR snapshot ═══
-  if (genRows.length) {
-    let snapTreemapChart = null;
-
-    function monthLabel(row) { return row.c[0].v; } // e.g. "Feb-24"
-    function parseYear(label) {
-      const m = String(label).match(/-(\d{2})$/);
-      return m ? 2000 + (+m[1]) : null;
-    }
-
-    const monthSelect = document.getElementById('snap-month-select');
-    const yearSelect  = document.getElementById('snap-year-select');
-
-    genRows.forEach((r, i) => {
-      const opt = document.createElement('option');
-      opt.value = String(i);
-      opt.textContent = monthLabel(r);
-      monthSelect.appendChild(opt);
-    });
-    // Default to the most recent month with meaningful data -- the very last
-    // row can be the current, still-partial month with near-zero totals.
-    let defaultMonthIdx = genRows.length - 1;
-    while (defaultMonthIdx > 0 && Object.values(genRows[defaultMonthIdx].c.slice(1)).every(c => !(c?.v > 0.5))) {
-      defaultMonthIdx--;
-    }
-    monthSelect.selectedIndex = defaultMonthIdx;
-
-    const years = [...new Set(genRows.map(r => parseYear(monthLabel(r))).filter(Boolean))];
-    // Only offer years where all 12 months are present in the feed.
-    const fullYears = years.filter(y => genRows.filter(r => parseYear(monthLabel(r)) === y).length === 12);
-    fullYears.forEach(y => {
-      const opt = document.createElement('option');
-      opt.value = String(y);
-      opt.textContent = String(y);
-      yearSelect.appendChild(opt);
-    });
-    if (fullYears.length) yearSelect.selectedIndex = fullYears.length - 1;
-
-    function renderSnapshot() {
-      const period = document.querySelector('#snap-period-toggle .filter-btn.active').dataset.period;
-      let rows, label, desc;
-      if (period === 'month') {
-        const row = genRows[+monthSelect.value];
-        if (!row) return;
-        rows = [row];
-        label = monthLabel(row);
-        desc = `Total generation (TWh) by fuel type for ${label}.`;
-      } else {
-        const year = +yearSelect.value;
-        rows = genRows.filter(r => parseYear(monthLabel(r)) === year);
-        if (!rows.length) return;
-        label = String(year);
-        desc = `Total generation (TWh) by fuel type across ${year}.`;
-      }
-
-      document.getElementById('snap-treemap-desc').textContent = desc;
-      document.getElementById('snap-sankey-desc').textContent =
-        `Not all energy becomes electricity. Gas turbines convert around 57% of fuel into power; nuclear reactors around 35%; biomass stations around 39%. The rest escapes as waste heat. A further 6% is lost in transmission. The diagram shows total TWh for ${label} - every unit of energy from source to delivered electricity.`;
-
-      const sums = sumSources(rows);
-      // computeGenerationStats expects GWh (matching Recent mode); these sums are TWh.
-      const sumsGWh = {};
-      Object.entries(sums).forEach(([k, v]) => { sumsGWh[k] = v * 1000; });
-      renderStatStrip('snap', computeGenerationStats(sumsGWh));
-
-      const treeItems = Object.entries(sums)
-        .filter(([, v]) => v > 0)
-        .map(([source, total]) => ({ label: source, source, value: total }));
-
-      if (!snapTreemapChart) {
-        hideLoader('snap-treemap-chart');
-        snapTreemapChart = new Chart(document.getElementById('snap-treemap-chart'), {
-          type: 'treemap',
-          data: {
-            datasets: [{
-              tree: treeItems,
-              key: 'value',
-              backgroundColor(ctx) {
-                if (ctx.type !== 'data') return 'transparent';
-                return PALETTE[ctx.raw._data.source] ?? '#9CA3AF';
-              },
-              borderWidth: 2,
-              borderColor: themeColor('--surface'),
-              labels: {
-                display: 'auto',
-                formatter(ctx) {
-                  const d = ctx.raw._data;
-                  return [d.source, d.value.toFixed(1) + ' TWh'];
-                },
-                color: '#fff',
-                font: { family: FONT, size: 13, weight: '600' },
-                padding: 6,
-              },
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  title: ctx => ctx[0]?.raw?._data?.source ?? '',
-                  label: ctx => ` ${ctx.raw._data.value.toFixed(1)} TWh`,
-                }
-              }
-            }
-          }
-        });
-      } else {
-        snapTreemapChart.data.datasets[0].tree = treeItems;
-        snapTreemapChart.update();
-      }
-
-      renderSankey(gwFromSums(sums), 'snap-sankey-chart');
-    }
-
-    document.getElementById('snap-period-toggle').addEventListener('click', e => {
-      const btn = e.target.closest('.filter-btn');
-      if (!btn) return;
-      document.querySelectorAll('#snap-period-toggle .filter-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const isMonth = btn.dataset.period === 'month';
-      monthSelect.style.display = isMonth ? '' : 'none';
-      yearSelect.style.display  = isMonth ? 'none' : '';
-      renderSnapshot();
-    });
-    monthSelect.addEventListener('change', renderSnapshot);
-    yearSelect.addEventListener('change', renderSnapshot);
-
-    renderSnapshot();
   }
 })();
 </script>
