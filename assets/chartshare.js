@@ -10,13 +10,23 @@
  * matches the site exactly, then frames it with MyGridGB branding.
  */
 (function () {
-  const BRAND = '#1a4d7a';
-  const INK   = '#1f2937';
-  const MUTED = '#6b7280';
-  const BG    = '#ffffff';
+  // Fixed brand colours for the on-page Share/Download toolbar itself --
+  // unlike the exported card (see theme() below), this always sits on
+  // whichever page it's attached to, so it keeps one constant brand look.
+  const UI_BRAND = '#1a4d7a';
+  const UI_INK   = '#1f2937';
   const SERIF = "'DM Serif Display', Georgia, serif";
   const SANS  = "'DM Sans', system-ui, -apple-system, Arial, sans-serif";
   const SITE  = 'mygridgb.co.uk';
+
+  // Read the site's current theme (light/dark) straight from its own CSS
+  // variables, so the exported card matches whatever the page looks like
+  // right now instead of always rendering as a fixed light-mode card.
+  function theme() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = name => cs.getPropertyValue(name).trim();
+    return { BRAND: v('--brand'), INK: v('--text'), MUTED: v('--muted'), BG: v('--surface') };
+  }
 
   const fmtDate = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const fmtDateTime = d => d.toLocaleString('en-GB', {
@@ -49,6 +59,9 @@
     const rect = chart.canvas.getBoundingClientRect();
     const cw = Math.round(rect.width) || chart.canvas.width;
     const ch = Math.round(rect.height) || chart.canvas.height;
+    // The export card now matches the page's current theme (see theme()
+    // above), so the live chart's own colours -- already themed the same
+    // way -- are already correct to capture as-is.
     return { src: chart.canvas, cw, ch };
   }
 
@@ -56,6 +69,7 @@
   async function buildCard(source, opts) {
     if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
 
+    const { BRAND, INK, MUTED, BG } = theme();
     const { src, cw, ch } = source;
 
     // Optional side list (e.g. the homepage's per-fuel bars) drawn to the
@@ -168,6 +182,7 @@
   async function buildMultiCard(panels, opts) {
     if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
 
+    const { BRAND, INK, MUTED, BG } = theme();
     const PAD = 32;
     const GAP = 28;
     const PANEL_HEAD = 46;
@@ -316,14 +331,14 @@
       .chartshare button { font-family:${SANS}; font-size:12.5px; font-weight:600; cursor:pointer;
         border-radius:999px; padding:7px 15px; display:inline-flex; align-items:center; gap:6px;
         transition:background .15s,border-color .15s,opacity .15s; }
-      .chartshare .cs-primary { color:#fff; background:${BRAND}; border:1px solid ${BRAND}; }
+      .chartshare .cs-primary { color:#fff; background:${UI_BRAND}; border:1px solid ${UI_BRAND}; }
       .chartshare .cs-primary:hover { background:#15406a; }
-      .chartshare .cs-secondary { color:${BRAND}; background:#fff; border:1px solid #cbd8e6; }
+      .chartshare .cs-secondary { color:${UI_BRAND}; background:#fff; border:1px solid #cbd8e6; }
       .chartshare .cs-secondary:hover { background:#eef4fa; border-color:#a8cce4; }
       .chartshare button[disabled] { opacity:.6; cursor:default; }
       .chartshare svg { width:14px; height:14px; }
       .chartshare-toast { position:fixed; left:50%; bottom:26px; transform:translate(-50%,12px);
-        background:${INK}; color:#fff; font-family:${SANS}; font-size:13.5px; font-weight:500;
+        background:${UI_INK}; color:#fff; font-family:${SANS}; font-size:13.5px; font-weight:500;
         padding:11px 18px; border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,.25); z-index:9999;
         opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; }
       .chartshare-toast.show { opacity:1; transform:translate(-50%,0); }

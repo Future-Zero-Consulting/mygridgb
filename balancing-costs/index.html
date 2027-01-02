@@ -48,7 +48,6 @@
       gap: 10px;
       margin-bottom: 10px;
     }
-    .pay-dot { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; }
     .pay-col-title {
       font-size: 12.5px;
       letter-spacing: 0.03em;
@@ -61,23 +60,6 @@
       color: var(--brand);
     }
     .map-wrap { position: relative; }
-    .zone-back-btn {
-      display: none;
-      position: absolute;
-      top: 68px;
-      left: 14px;
-      z-index: 1000;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 8px 14px;
-      font: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      cursor: pointer;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
-    }
     .map-legend {
       display: flex;
       gap: 20px;
@@ -161,7 +143,7 @@
       margin: 0 0 28px;
     }
     .verify-box {
-      background: var(--surface);
+      background: var(--tile-bg);
       border: 1px dashed var(--border);
       border-radius: var(--radius);
       padding: 14px 18px;
@@ -220,7 +202,7 @@
     .headline-row .arithmetic-block { flex: 1 1 320px; margin: 18px 0 0; }
     .headline-col { flex: 1 1 280px; display: flex; flex-direction: column; }
     .detail-box {
-      background: var(--surface);
+      background: var(--tile-bg);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 16px 20px;
@@ -322,12 +304,21 @@
     .map-col { flex: 2 1 420px; }
     .energy-col {
       flex: 1 1 260px;
-      background: var(--surface);
+      background: var(--tile-bg);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 16px 20px;
     }
     .energy-col h2 { margin-top: 0; }
+    .lowcarbon-chart-wrap { margin-top: 20px; }
+    .lowcarbon-chart-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 8px;
+    }
     .range-picker-repeat { margin-top: -4px; }
     .view-panel { display: none; }
     .view-panel.active { display: block; }
@@ -381,7 +372,6 @@
         <div class="pay-grid">
           <div class="pay-col">
             <div class="pay-col-head">
-              <span class="pay-dot" style="background:#0d9e6e"></span>
               <div>
                 <div class="pay-col-title">Paid to produce LESS</div>
                 <div class="pay-col-total" id="turndown-total">&mdash;</div>
@@ -393,7 +383,6 @@
           </div>
           <div class="pay-col">
             <div class="pay-col-head">
-              <span class="pay-dot" style="background:#6b7280"></span>
               <div>
                 <div class="pay-col-title">Paid to produce MORE</div>
                 <div class="pay-col-total" id="turnup-total">&mdash;</div>
@@ -405,7 +394,6 @@
           </div>
         </div>
         <div id="pay-share-container"></div>
-        <p class="data-note">Shows the largest named contributors only (same site list as the map) &mdash; totals above each chart cover just those identified sites, not every accepted bid or offer.</p>
       </div>
 
       <div class="view-panel" id="panel-byday">
@@ -432,10 +420,9 @@
       </div>
       <div class="map-energy-row">
         <div class="map-col">
-          <p>Grid regions shaded by balancing cost &mdash; solid regions are the 14 real GB electricity distribution (DNO) licence areas from NESO's own GIS boundaries; dashed regions are approximate offshore sea areas (not an official zone standard, since offshore wind has none) grouping wind farms by the nearest stretch of coast. Click a region to see the individual gas plants and wind farms behind its cost.</p>
+          <p>Each bubble is a gas plant or wind farm &mdash; bigger and redder means a higher balancing cost at that site. Click a bubble for details.</p>
           <div class="map-wrap">
             <div id="site-map"></div>
-            <button type="button" class="zone-back-btn" id="zone-back-btn">&larr; All zones</button>
           </div>
           <div class="map-legend">
             <span><span class="cost-gradient-bar"></span>Lower cost &rarr; higher cost (dot size and colour both reflect balancing cost at that site)</span>
@@ -446,6 +433,12 @@
           <h2>Energy lost</h2>
           <p>Wind farms that get turned down don't just lose out &mdash; the grid usually has to replace that missing generation with something else, typically gas.</p>
           <p class="detail-line" id="wind-share-line"></p>
+          <div class="lowcarbon-chart-wrap" id="lowcarbon-chart-wrap" style="display:none">
+            <p class="lowcarbon-chart-label">Low-carbon share of generation</p>
+            <div style="position:relative; height:160px;">
+              <canvas id="lowcarbon-chart"></canvas>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -484,7 +477,6 @@ const LOCAL_PREVIEW = location.hostname === 'localhost' || location.hostname ===
 const HISTORY_URL = LOCAL_PREVIEW ? '../data/balancing-costs-history.json' : 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-history.json';
 const SITES_URL = LOCAL_PREVIEW ? '../data/balancing-sites.json' : 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-sites.json';
 const TODAY_URL = LOCAL_PREVIEW ? '../data/balancing-costs-today.json' : 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-costs-today.json';
-const ZONES_URL = LOCAL_PREVIEW ? '../data/balancing-zones.geojson' : 'https://raw.githubusercontent.com/afcrossland/mygridgb/main/data/balancing-zones.geojson';
 
 const COLORS = {
   Wind: '#0d9e6e',
@@ -495,6 +487,18 @@ const COLORS = {
 
 function fmtGBP(n, opts = {}) {
   return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0, ...opts }).format(n);
+}
+
+// Round an axis max up to a "nice" 1/2/5 step so gridlines land on round,
+// evenly-spaced numbers instead of wherever the data happens to end.
+function niceScale(value, targetTicks = 5) {
+  if (!(value > 0)) return { max: 1, step: 1 };
+  const rawStep = value / targetTicks;
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / mag;
+  const niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+  const step = niceNorm * mag;
+  return { max: Math.ceil(value / step) * step, step };
 }
 
 // Rounded, compact form for headline/stat numbers (e.g. £322.3M) -- full-penny
@@ -567,11 +571,6 @@ let mapMarkers = [];
 let currentRangeDays = 30;
 let payShareAttached = false;
 let breakdownDetailVisible = false;
-let zoneLayer = null;
-let activeZoneId = null;
-let lastMatchedSites = [];
-let lastZoneCosts = {};
-let maxZoneCost = 1;
 
 function sumDict(target, source) {
   for (const [key, cost] of Object.entries(source || {})) {
@@ -866,63 +865,9 @@ function drawSiteMarkers(matched) {
   });
 }
 
-function zoneCosts(matched) {
-  const byZone = {};
-  matched.forEach(s => {
-    if (!s.zone) return;
-    byZone[s.zone] = (byZone[s.zone] || 0) + Math.abs(s.cost);
-  });
-  return byZone;
-}
-
-function showZoneOverview() {
-  activeZoneId = null;
-  drawSiteMarkers([]);
-  document.getElementById('zone-back-btn').style.display = 'none';
-  if (zoneLayer) {
-    zoneLayer.setStyle(zoneStyle);
-    zoneLayer.addTo(map);
-  }
-  map.setView([54.8, -3.0], 5.4);
-}
-
-function showZoneDetail(zoneId, matched) {
-  activeZoneId = zoneId;
-  const inZone = matched.filter(s => s.zone === zoneId);
-  drawSiteMarkers(inZone);
-  document.getElementById('zone-back-btn').style.display = 'block';
-  if (zoneLayer) map.removeLayer(zoneLayer);
-  if (inZone.length) {
-    const bounds = L.latLngBounds(inZone.map(s => [s.lat, s.lon]));
-    map.fitBounds(bounds.pad(0.4));
-  }
-}
-
-function zoneStyle(feature) {
-  const cost = lastZoneCosts[feature.properties.zoneId] || 0;
-  const intensity = maxZoneCost > 0 ? Math.sqrt(cost / maxZoneCost) : 0;
-  const isOffshore = feature.properties.kind === 'offshore';
-  return {
-    fillColor: cost > 0 ? costColor(intensity) : themeColor('--border'),
-    fillOpacity: cost > 0 ? 0.35 + intensity * 0.5 : 0.08,
-    color: themeColor('--border'),
-    weight: 1,
-    dashArray: isOffshore ? '4,3' : null,
-  };
-}
-
 function renderMap(bySite) {
   if (!siteLookup) return;
-  const matched = matchedSites(bySite);
-  lastMatchedSites = matched;
-  lastZoneCosts = zoneCosts(matched);
-  maxZoneCost = Math.max(1, ...Object.values(lastZoneCosts));
-
-  if (activeZoneId) {
-    showZoneDetail(activeZoneId, matched);
-  } else {
-    showZoneOverview();
-  }
+  drawSiteMarkers(matchedSites(bySite));
 }
 
 function shortOwner(owner) {
@@ -944,14 +889,16 @@ function matchAndRankSites(bySiteDir, maxItems) {
 }
 
 function updatePayChart(canvasId, chartKey, items, sharedMax) {
-  const labels = items.map(s => s.owner ? [s.name, `(${shortOwner(s.owner)})`] : [s.name]);
+  const labels = items.map(s => [s.name]);
   const data = items.map(s => s.cost);
   const colors = items.map(s => COLORS[s.type]);
+  const { max: niceMax, step: niceStep } = niceScale(sharedMax);
   if (charts[chartKey]) {
     charts[chartKey].data.labels = labels;
     charts[chartKey].data.datasets[0].data = data;
     charts[chartKey].data.datasets[0].backgroundColor = colors;
-    charts[chartKey].options.scales.x.max = sharedMax;
+    charts[chartKey].options.scales.x.max = niceMax;
+    charts[chartKey].options.scales.x.ticks.stepSize = niceStep;
     charts[chartKey].update();
   } else {
     charts[chartKey] = new Chart(document.getElementById(canvasId), {
@@ -964,9 +911,10 @@ function updatePayChart(canvasId, chartKey, items, sharedMax) {
         scales: {
           x: {
             min: 0,
-            max: sharedMax,
-            ticks: { color: themeColor('--muted'), callback: v => fmtGBP(v, { notation: 'compact' }) },
+            max: niceMax,
+            ticks: { color: themeColor('--muted'), stepSize: niceStep, callback: v => fmtGBP(v, { notation: 'compact' }) },
             grid: { color: themeColor('--border') },
+            border: { display: false },
           },
           y: {
             ticks: { color: themeColor('--text'), font: { size: 11.5 } },
@@ -976,6 +924,46 @@ function updatePayChart(canvasId, chartKey, items, sharedMax) {
         plugins: {
           legend: { display: false },
           tooltip: { callbacks: { label: ctx => ` ${fmtGBP(ctx.parsed.x)}` } },
+        },
+      },
+    });
+  }
+}
+
+function renderLowCarbonChart(beforePct, afterPct) {
+  const wrap = document.getElementById('lowcarbon-chart-wrap');
+  if (beforePct == null) { wrap.style.display = 'none'; return; }
+  wrap.style.display = '';
+  const labels = ['As it happened', 'With a bigger grid'];
+  const data = [beforePct, afterPct];
+  const colors = [themeColor('--muted'), '#0d9e6e'];
+  if (charts.lowcarbon) {
+    charts.lowcarbon.data.datasets[0].data = data;
+    charts.lowcarbon.update();
+  } else {
+    charts.lowcarbon = new Chart(document.getElementById('lowcarbon-chart'), {
+      type: 'bar',
+      data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0, maxBarThickness: 48 }] },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            ticks: { color: themeColor('--text') },
+            grid: { display: false },
+            border: { display: false },
+          },
+          y: {
+            min: 0,
+            max: 100,
+            ticks: { color: themeColor('--muted'), stepSize: 20, callback: v => v + '%' },
+            grid: { color: themeColor('--border') },
+            border: { display: false },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => ` ${fmtPct(ctx.parsed.y)}% low-carbon` } },
         },
       },
     });
@@ -998,6 +986,7 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
   if (counterfactualCost == null) {
     savingsSection.style.display = 'none';
     savingsTeaser.style.display = 'none';
+    renderLowCarbonChart(null, null);
     return;
   }
   savingsSection.style.display = '';
@@ -1020,6 +1009,7 @@ function renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, ge
   const lowCarbonShort = lowCarbonBeforePct != null
     ? `<div class="savings-teaser-sub">Low-carbon share: <strong>${fmtPct(lowCarbonBeforePct)}%</strong> &rarr; <strong>${fmtPct(lowCarbonAfterPct)}%</strong></div>`
     : '';
+  renderLowCarbonChart(lowCarbonBeforePct, lowCarbonAfterPct);
 
   document.getElementById('savings-breakdown').innerHTML = `
     <div class="arith-row"><span class="sign sign-plus">+</span> <span>${fmtGBPShort(counterfactualCost)} paid to gas at ${fmtGBP(avgGasUpPrice)}/MWh to cover the wind that was turned off</span></div>
@@ -1091,30 +1081,6 @@ function renderPayPanels(bySiteUp, bySiteDown) {
     maxZoom: 10,
   }).addTo(map);
 
-  try {
-    const zonesResp = await fetch(ZONES_URL);
-    if (zonesResp.ok) {
-      const zonesGeoJSON = await zonesResp.json();
-      zoneLayer = L.geoJSON(zonesGeoJSON, {
-        style: zoneStyle,
-        onEachFeature: (feature, layer) => {
-          const zoneId = feature.properties.zoneId;
-          layer.bindTooltip(() => {
-            const cost = lastZoneCosts[zoneId];
-            return cost ? `${feature.properties.name}: ${fmtGBP(cost)}` : feature.properties.name;
-          }, { sticky: true });
-          layer.on('click', () => showZoneDetail(zoneId, lastMatchedSites));
-          layer.on('mouseover', () => layer.setStyle({ weight: 2 }));
-          layer.on('mouseout', () => layer.setStyle({ weight: 1 }));
-        },
-      });
-    }
-  } catch (e) {
-    console.error('Zone boundaries load error:', e);
-  }
-
-  document.getElementById('zone-back-btn').addEventListener('click', showZoneOverview);
-
   document.querySelectorAll('.today-btn').forEach(todayBtn => {
     if (todayData && todayData.byPeriod && todayData.byPeriod.length) {
       todayBtn.addEventListener('click', renderToday);
@@ -1178,7 +1144,13 @@ document.addEventListener('themechange', () => {
     charts[key].options.scales.y.ticks.color = text;
     charts[key].update();
   });
-  if (zoneLayer) zoneLayer.setStyle(zoneStyle);
+  if (charts.lowcarbon) {
+    charts.lowcarbon.options.scales.x.ticks.color = text;
+    charts.lowcarbon.options.scales.y.ticks.color = muted;
+    charts.lowcarbon.options.scales.y.grid.color = border;
+    charts.lowcarbon.data.datasets[0].backgroundColor[0] = muted;
+    charts.lowcarbon.update();
+  }
 });
 </script>
 </body>
