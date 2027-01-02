@@ -5,18 +5,18 @@
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Electricity Explorer - MyGridGB</title>
-  <meta name="description" content="Explore British electricity generation and carbon intensity over any period from the last 48 hours up to a year, plus multi-year trends.">
+  <meta name="description" content="Explore British electricity generation and carbon intensity over any period from the last 48 hours up to three years, plus longer-term trend charts.">
   <!-- Open Graph -->
   <meta property="og:type"        content="website">
   <meta property="og:url"         content="https://www.mygridgb.co.uk/last-28-days/">
   <meta property="og:title"       content="Electricity Explorer - MyGridGB">
-  <meta property="og:description" content="Explore British electricity generation and carbon intensity over any period from the last 48 hours up to a year, plus multi-year trends.">
+  <meta property="og:description" content="Explore British electricity generation and carbon intensity over any period from the last 48 hours up to three years, plus longer-term trend charts.">
   <meta property="og:image"       content="https://www.mygridgb.co.uk/images/mygridgb-logo.png">
   <!-- Twitter Card -->
   <meta name="twitter:card"        content="summary">
   <meta name="twitter:site"        content="@mygridgb">
   <meta name="twitter:title"       content="Electricity Explorer - MyGridGB">
-  <meta name="twitter:description" content="Explore British electricity generation and carbon intensity over any period from the last 48 hours up to a year, plus multi-year trends.">
+  <meta name="twitter:description" content="Explore British electricity generation and carbon intensity over any period from the last 48 hours up to three years, plus longer-term trend charts.">
   <meta name="twitter:image"       content="https://www.mygridgb.co.uk/images/mygridgb-logo.png">
   <link rel="canonical" href="https://www.mygridgb.co.uk/last-28-days/">
   <link rel="stylesheet" href="../assets/style.css">
@@ -119,7 +119,7 @@
       .sticky-bar-inner { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
       .date-range-inputs { margin-left: 0; }
     }
-    #summary-section, #mix-section, #generation-section, #carbon-section, #losses-section, #trends-section {
+    #summary-section, #mix-section, #generation-section, #carbon-section, #losses-section {
       scroll-margin-top: calc(var(--nav-height) + 70px);
     }
     .chart-section { margin-bottom: 44px; }
@@ -134,7 +134,7 @@
 <div class="page-wrap">
   <main>
     <h1 class="page-title">Electricity Explorer</h1>
-    <p class="page-intro">British electricity generation and carbon intensity, from the last 48 hours up to a year ago, plus longer-term trends. Data sources: MyGridGB, Elexon Portal, Sheffield University.</p>
+    <p class="page-intro">British electricity generation and carbon intensity, from the last 48 hours up to three years ago. Data sources: MyGridGB, Elexon Portal, Sheffield University.</p>
 
     <div class="sticky-bar">
       <div class="sticky-bar-inner">
@@ -144,7 +144,6 @@
           <a href="#generation-section" class="section-tab" data-section="generation-section">Generation</a>
           <a href="#carbon-section" class="section-tab" data-section="carbon-section">Carbon</a>
           <a href="#losses-section" class="section-tab" data-section="losses-section">Losses</a>
-          <a href="#trends-section" class="section-tab" data-section="trends-section">Trends</a>
         </nav>
         <div class="range-picker" id="range-picker">
           <button class="range-btn" data-days="2">48 hrs</button>
@@ -152,6 +151,7 @@
           <button class="range-btn active" data-days="28">28 days</button>
           <button class="range-btn" data-days="90">3 months</button>
           <button class="range-btn" data-days="365">12 months</button>
+          <button class="range-btn" data-days="1095">3 years</button>
           <div class="date-range-inputs">
             <input type="date" id="date-from" aria-label="From date">
             <span>&ndash;</span>
@@ -228,51 +228,6 @@
       <div style="position:relative; height:500px; width:100%;">
         <div class="chart-loading" id="exp-sankey-chart-loading"></div>
         <div id="exp-sankey-chart" style="height:100%; width:100%;"></div>
-      </div>
-    </div>
-
-    <div class="chart-section" id="trends-section">
-      <h2 class="section-h2">Longer-term trends</h2>
-      <p class="section-p">Monthly electricity generation (TWh) by fuel type and carbon intensity, zoomed out to reveal seasonal patterns over up to three years.</p>
-      <div class="filter-bar" id="t12-treemap-filter">
-        <span class="filter-bar-label">Show:</span>
-        <button class="filter-btn" data-months="3">3 months</button>
-        <button class="filter-btn" data-months="6">6 months</button>
-        <button class="filter-btn active" data-months="12">12 months</button>
-      </div>
-      <div style="position:relative; height:360px;">
-        <div class="chart-loading" id="t12-treemap-chart-loading"></div>
-        <canvas id="t12-treemap-chart" data-share
-          data-share-title="GB generation mix, last 12 months"
-          data-share-subtitle="Share of electricity by source"
-          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-          data-share-filename="mygridgb-generation-mix-12m"></canvas>
-      </div>
-
-      <div style="margin-top:32px;">
-        <h3 style="font-family:'DM Serif Display',Georgia,serif; font-size:1.2rem; font-weight:400; color:var(--brand); margin-bottom:10px;">Monthly generation &amp; carbon intensity</h3>
-        <div class="filter-bar" id="t12-column-filter">
-          <span class="filter-bar-label">Show:</span>
-          <button class="filter-btn active" data-months="12">12 months</button>
-          <button class="filter-btn" data-months="24">24 months</button>
-          <button class="filter-btn" data-months="36">36 months</button>
-        </div>
-      </div>
-      <div style="position:relative; height:420px; margin-top:16px;">
-        <div class="chart-loading" id="t12-gen-chart-loading"></div>
-        <canvas id="t12-gen-chart" data-share
-          data-share-title="GB monthly generation"
-          data-share-subtitle="By source"
-          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-          data-share-filename="mygridgb-generation-12m"></canvas>
-      </div>
-      <div style="position:relative; height:320px; margin-top:24px;">
-        <div class="chart-loading" id="t12-carbon-chart-loading"></div>
-        <canvas id="t12-carbon-chart" data-share
-          data-share-title="GB monthly carbon intensity"
-          data-share-subtitle="Grams of CO2 per kWh"
-          data-share-source="Source: Elexon/BMRS, Sheffield Solar"
-          data-share-filename="mygridgb-carbon-intensity-12m"></canvas>
       </div>
     </div>
   </main>
@@ -841,9 +796,9 @@ document.getElementById('date-to').addEventListener('change', renderCustomRange)
   if (genResult.status === 'fulfilled') monthlyGenRows = genResult.value.rows;
   if (monthlyCarbonResult.status === 'fulfilled') monthlyCarbonRows = monthlyCarbonResult.value.rows;
 
-  // Bound the custom date pickers to the agreed "up to a year" window.
+  // Bound the custom date pickers to match the monthly feed's coverage (up to 3 years).
   const latest = latestAvailableDate();
-  const earliest = new Date(latest); earliest.setDate(earliest.getDate() - 365);
+  const earliest = new Date(latest); earliest.setFullYear(earliest.getFullYear() - 3);
   const fromEl = document.getElementById('date-from');
   const toEl = document.getElementById('date-to');
   fromEl.min = toEl.min = dateISO(earliest);
@@ -856,128 +811,6 @@ document.getElementById('date-to').addEventListener('change', renderCustomRange)
   const btn = document.querySelector(`.range-btn[data-days="${presetDays}"]`);
   document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b === btn));
   applyPreset(presetDays);
-
-  // ═══ Trends section (independent multi-year filter, unchanged from before) ═══
-  if (monthlyGenRows.length) {
-    function tail(rows, n) { return rows.slice(-Math.min(n, rows.length)); }
-
-    function sumSourcesTWh(rows) {
-      const sums = {};
-      MONTHLY_CHART_SOURCES.forEach(label => { sums[label] = 0; });
-      rows.forEach(r => MONTHLY_CHART_SOURCES.forEach(label => { sums[label] += r.c[MONTHLY_COLS[label]]?.v ?? 0; }));
-      return sums;
-    }
-    function buildTreeItems(rows) {
-      const sums = sumSourcesTWh(rows);
-      const total = Object.values(sums).reduce((s, v) => s + v, 0);
-      return Object.entries(sums).filter(([, v]) => v > 0).map(([label, value]) => ({ label, source: label, value, total }));
-    }
-
-    hideLoader('t12-treemap-chart');
-    const treemapChart = new Chart(document.getElementById('t12-treemap-chart'), {
-      type: 'treemap',
-      data: {
-        datasets: [{
-          tree: buildTreeItems(tail(monthlyGenRows, 12)),
-          key: 'value',
-          backgroundColor(ctx) {
-            if (ctx.type !== 'data') return 'transparent';
-            return PALETTE[ctx.raw._data.source] ?? '#9CA3AF';
-          },
-          borderWidth: 2,
-          borderColor: themeColor('--surface'),
-          labels: {
-            display: 'auto',
-            formatter(ctx) {
-              const d = ctx.raw._data;
-              return [d.source, d.value.toFixed(1) + ' TWh'];
-            },
-            color: '#fff',
-            font: { family: FONT, size: 13, weight: '600' },
-            padding: 6,
-          },
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { title: ctx => ctx[0]?.raw?._data?.source ?? '', label: ctx => ` ${ctx.raw._data.value.toFixed(1)} TWh` } }
-        }
-      }
-    });
-
-    const genInit = tail(monthlyGenRows, 12);
-    hideLoader('t12-gen-chart');
-    const genChart = new Chart(document.getElementById('t12-gen-chart'), {
-      type: 'bar',
-      data: {
-        labels: genInit.map(r => r.c[0].v),
-        datasets: MONTHLY_CHART_SOURCES.map(src => ({
-          label: src,
-          data: genInit.map(r => r.c[MONTHLY_COLS[src]]?.v ?? 0),
-          backgroundColor: PALETTE[src],
-          borderWidth: 0,
-        })),
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { position: 'top', labels: { font: { family: FONT, size: 12 }, padding: 16, usePointStyle: true, pointStyle: 'circle', boxWidth: 10, boxHeight: 10 } },
-          tooltip: { mode: 'index', callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)} TWh` } }
-        },
-        scales: {
-          x: { stacked: true, ticks: { font: { family: FONT, size: 11 } }, grid: { display: false } },
-          y: { stacked: true, beginAtZero: true, title: { display: true, text: 'Energy, TWh', font: { family: FONT, size: 12 }, color: themeColor('--muted') }, ticks: { font: { family: FONT, size: 11 } }, grid: { color: themeColor('--border') } }
-        }
-      }
-    });
-
-    const carbonInit = tail(monthlyCarbonRows, 12);
-    hideLoader('t12-carbon-chart');
-    const carbonChart = new Chart(document.getElementById('t12-carbon-chart'), {
-      type: 'bar',
-      data: { labels: carbonInit.map(r => r.c[0].v), datasets: [{ data: carbonInit.map(r => r.c[1]?.v ?? 0), backgroundColor: themeColor('--coal'), borderWidth: 0, categoryPercentage: 0.75, barPercentage: 0.85 }] },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y.toFixed(1)} gCO₂eq/kWh` } } },
-        scales: {
-          x: { ticks: { font: { family: FONT, size: 11 } }, grid: { display: false } },
-          y: { beginAtZero: true, title: { display: true, text: 'gCO₂eq/kWh', font: { family: FONT, size: 12 }, color: themeColor('--muted') }, ticks: { font: { family: FONT, size: 11 } }, grid: { color: themeColor('--border') } }
-        }
-      }
-    });
-
-    document.getElementById('t12-treemap-filter').addEventListener('click', e => {
-      const btn = e.target.closest('.filter-btn');
-      if (!btn) return;
-      document.querySelectorAll('#t12-treemap-filter .filter-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      treemapChart.data.datasets[0].tree = buildTreeItems(tail(monthlyGenRows, parseInt(btn.dataset.months, 10)));
-      treemapChart.update();
-    });
-
-    document.getElementById('t12-column-filter').addEventListener('click', e => {
-      const btn = e.target.closest('.filter-btn');
-      if (!btn) return;
-      document.querySelectorAll('#t12-column-filter .filter-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const months = parseInt(btn.dataset.months, 10);
-      const fg = tail(monthlyGenRows, months);
-      const fc = tail(monthlyCarbonRows, months);
-
-      genChart.data.labels = fg.map(r => r.c[0].v);
-      MONTHLY_CHART_SOURCES.forEach((src, i) => { genChart.data.datasets[i].data = fg.map(r => r.c[MONTHLY_COLS[src]]?.v ?? 0); });
-      genChart.update();
-
-      carbonChart.data.labels = fc.map(r => r.c[0].v);
-      carbonChart.data.datasets[0].data = fc.map(r => r.c[1]?.v ?? 0);
-      carbonChart.update();
-    });
-  }
 })();
 </script>
 
