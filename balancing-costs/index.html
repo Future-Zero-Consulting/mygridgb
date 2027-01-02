@@ -299,7 +299,80 @@
       letter-spacing: 0.03em;
       margin-bottom: 8px;
     }
-    .range-picker-repeat { margin-top: -4px; }
+    .sticky-bar {
+      position: sticky;
+      top: var(--nav-height);
+      z-index: 900;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      margin: 0 -44px 24px;
+      padding: 12px 44px;
+    }
+    .sticky-bar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+    }
+    .section-tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      min-width: 0;
+    }
+    .section-tabs::-webkit-scrollbar { display: none; }
+    .section-tab {
+      flex: none;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .section-tab:hover { color: var(--text); text-decoration: none; }
+    .section-tab.active { color: var(--brand-solid); background: var(--tile-bg); }
+    :root:not([data-theme="light"]) .section-tab.active { color: #fff; }
+    .sticky-bar .range-picker {
+      margin-bottom: 0;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+      min-width: 0;
+    }
+    .sticky-bar .range-picker::-webkit-scrollbar { display: none; }
+    .sticky-bar .range-btn, .sticky-bar .date-range-inputs { flex: none; }
+    .date-range-inputs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 8px;
+    }
+    .date-range-inputs input[type="date"] {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      color-scheme: light dark;
+    }
+    .date-range-inputs span { color: var(--muted); font-size: 13px; }
+    @media (max-width: 760px) {
+      .sticky-bar { margin: 0 -22px 20px; padding: 10px 22px; }
+      .sticky-bar-inner { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+      .date-range-inputs { margin-left: 0; }
+    }
+    #summary-section, #paid-section, #map-section, #byday-section, #savings-section {
+      scroll-margin-top: calc(var(--nav-height) + 70px);
+    }
   </style>
 </head>
 <body>
@@ -317,29 +390,38 @@
 
     <span id="demo-date-label" style="display:none"></span>
 
-    <div class="range-picker" id="range-picker">
-      <button class="range-btn today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
-      <button class="range-btn" data-days="7">7 days</button>
-      <button class="range-btn" data-days="30">30 days</button>
-      <button class="range-btn" data-days="90">90 days</button>
-      <button class="range-btn" data-days="0">All</button>
+    <div class="sticky-bar">
+      <div class="sticky-bar-inner">
+        <nav class="section-tabs" id="section-tabs">
+          <a href="#summary-section" class="section-tab active" data-section="summary-section">Summary</a>
+          <a href="#paid-section" class="section-tab" data-section="paid-section">Who got paid</a>
+          <a href="#map-section" class="section-tab" data-section="map-section">Map</a>
+          <a href="#byday-section" class="section-tab" data-section="byday-section">By day</a>
+          <a href="#savings-section" class="section-tab" data-section="savings-section">Savings</a>
+        </nav>
+        <div class="range-picker" id="range-picker">
+          <button class="range-btn today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
+          <button class="range-btn" data-days="7">7 days</button>
+          <button class="range-btn" data-days="30">30 days</button>
+          <button class="range-btn" data-days="90">90 days</button>
+          <button class="range-btn" data-days="0">All</button>
+          <div class="date-range-inputs">
+            <input type="date" id="date-from" aria-label="From date">
+            <span>&ndash;</span>
+            <input type="date" id="date-to" aria-label="To date">
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div class="headline-row">
+    <div class="headline-row" id="summary-section">
       <div class="headline-col">
         <div class="detail-box" id="headline-text">Loading&hellip;</div>
         <a href="#savings-section" class="detail-box savings-teaser" id="savings-teaser" style="display:none"></a>
       </div>
       <div class="arithmetic-block" id="total-breakdown"></div>
     </div>
-    <div class="chart-section">
-      <div class="range-picker range-picker-repeat">
-        <button class="range-btn today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
-        <button class="range-btn" data-days="7">7 days</button>
-        <button class="range-btn" data-days="30">30 days</button>
-        <button class="range-btn" data-days="90">90 days</button>
-        <button class="range-btn" data-days="0">All</button>
-      </div>
+    <div class="chart-section" id="paid-section">
       <h2>Who got paid</h2>
       <div id="panel-paid">
         <p>On the left, the named gas plants and wind farms paid to produce <strong>less</strong> &mdash; mostly wind curtailment. On the right, who got paid to produce <strong>more</strong> &mdash; overwhelmingly gas.</p>
@@ -373,13 +455,6 @@
 
     <div class="chart-section" id="map-section">
       <h2>Map</h2>
-      <div class="range-picker range-picker-repeat">
-        <button class="range-btn today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
-        <button class="range-btn" data-days="7">7 days</button>
-        <button class="range-btn" data-days="30">30 days</button>
-        <button class="range-btn" data-days="90">90 days</button>
-        <button class="range-btn" data-days="0">All</button>
-      </div>
       <div class="map-energy-row">
         <div class="map-col">
           <p>Each bubble is a gas plant or wind farm &mdash; bigger and redder means a higher balancing cost at that site. Click a bubble for details.</p>
@@ -406,13 +481,6 @@
     </div>
 
     <div class="chart-section" id="byday-section">
-      <div class="range-picker range-picker-repeat">
-        <button class="range-btn today-btn" data-days="live"><span class="live-dot"></span>Last 24h</button>
-        <button class="range-btn" data-days="7">7 days</button>
-        <button class="range-btn" data-days="30">30 days</button>
-        <button class="range-btn" data-days="90">90 days</button>
-        <button class="range-btn" data-days="0">All</button>
-      </div>
       <div id="panel-byday">
         <h2 id="period-chart-title">Balancing cost by day, by fuel type</h2>
         <p id="period-chart-desc">Every Balancing Mechanism bid and offer NESO accepted each day, grouped by the fuel type of the generator involved. Positive bars are cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.</p>
@@ -748,14 +816,10 @@ function setActiveButton(value) {
   });
 }
 
-function render(rangeDays) {
-  currentRangeDays = rangeDays;
-  setActiveButton(rangeDays);
+function renderDays(days) {
   document.getElementById('period-chart-title').textContent = 'Balancing cost by settlement period, by fuel type';
   document.getElementById('period-chart-desc').textContent = "Every Balancing Mechanism bid and offer NESO accepted, settlement period by settlement period (every 30 minutes), grouped by fuel type. Positive is cost; wind curtailment and gas turn-up both show as cost here because both are money paid out to change a generator's output.";
 
-  const allDays = historyData.days;
-  const days = rangeDays > 0 ? allDays.slice(-rangeDays) : allDays;
   const { totals, volumes, volumesUp, volumesDown, totalsUpFine, totalsDownFine, grandTotal, bySite, bySiteUp, bySiteDown, generationWindMWh, generationGasMWh, generationTotalMWh, turnUpTotal, turnDownTotal } = sumRange(days);
 
   const startLabel = fmtDate(days[0].date);
@@ -779,6 +843,36 @@ function render(rangeDays) {
   renderMap(bySite);
   renderPayPanels(bySiteUp, bySiteDown);
   renderEnergyPanel(totals, volumesUp, volumesDown, generationWindMWh, generationGasMWh, generationTotalMWh);
+}
+
+function syncDateInputsToDays(days) {
+  const fromEl = document.getElementById('date-from');
+  const toEl = document.getElementById('date-to');
+  if (!fromEl || !toEl) return;
+  fromEl.value = days[0].date;
+  toEl.value = days[days.length - 1].date;
+}
+
+function render(rangeDays) {
+  currentRangeDays = rangeDays;
+  setActiveButton(rangeDays);
+  const allDays = historyData.days;
+  const days = rangeDays > 0 ? allDays.slice(-rangeDays) : allDays;
+  syncDateInputsToDays(days);
+  renderDays(days);
+}
+
+function renderCustomRange() {
+  const fromEl = document.getElementById('date-from');
+  const toEl = document.getElementById('date-to');
+  if (!fromEl.value || !toEl.value) return;
+  let [fromISO, toISO] = [fromEl.value, toEl.value];
+  if (fromISO > toISO) { [fromISO, toISO] = [toISO, fromISO]; fromEl.value = fromISO; toEl.value = toISO; }
+  const days = historyData.days.filter(d => d.date >= fromISO && d.date <= toISO);
+  if (!days.length) return;
+  currentRangeDays = 'custom';
+  setActiveButton(null);
+  renderDays(days);
 }
 
 function renderToday() {
@@ -1093,6 +1187,45 @@ function renderPayPanels(bySiteUp, bySiteDown) {
     if (btn.dataset.days === 'live') return;
     btn.addEventListener('click', () => render(Number(btn.dataset.days)));
   });
+
+  const dateFrom = document.getElementById('date-from');
+  const dateTo = document.getElementById('date-to');
+  const allDays = historyData.days;
+  const minDate = allDays[0].date, maxDate = allDays[allDays.length - 1].date;
+  [dateFrom, dateTo].forEach(el => {
+    el.min = minDate;
+    el.max = maxDate;
+    el.addEventListener('change', renderCustomRange);
+  });
+
+  const sectionTabs = document.querySelectorAll('.section-tab');
+  if (sectionTabs.length && 'IntersectionObserver' in window) {
+    const sections = Array.from(sectionTabs)
+      .map(tab => document.getElementById(tab.dataset.section))
+      .filter(Boolean);
+    const tabsStrip = document.getElementById('section-tabs');
+    const setActiveTab = id => {
+      sectionTabs.forEach(tab => {
+        const isActive = tab.dataset.section === id;
+        tab.classList.toggle('active', isActive);
+        if (isActive) {
+          // Scroll only the tab strip itself into view, not any outer
+          // scrollable ancestor -- scrollIntoView() would otherwise also
+          // nudge the whole page horizontally on narrow viewports.
+          const target = tab.offsetLeft - (tabsStrip.clientWidth - tab.clientWidth) / 2;
+          tabsStrip.scrollTo({ left: target, behavior: 'smooth' });
+        }
+      });
+    };
+    const visible = new Map();
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => visible.set(entry.target.id, entry.intersectionRatio));
+      let best = null, bestRatio = 0;
+      visible.forEach((ratio, id) => { if (ratio > bestRatio) { bestRatio = ratio; best = id; } });
+      if (best) setActiveTab(best);
+    }, { rootMargin: '-140px 0px -60% 0px', threshold: [0, 0.25, 0.5, 0.75, 1] });
+    sections.forEach(s => observer.observe(s));
+  }
 
   const copyBtn = document.getElementById('copy-prompt-btn');
   copyBtn.addEventListener('click', async () => {
